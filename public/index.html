@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Compare estimated monthly take-home pay for full-time, part-time and internship offers. Variant 19: Job Board and Internships.">
+    <title>Job Offer Salary Calculator · Variant 19</title>
+    <link rel="stylesheet" href="/style.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="Job Offer Salary Calculator home">
+        <span class="brand-mark" aria-hidden="true">SC</span>
+        <span>Job Offer Calculator</span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="/about">About this project</a>
+      </nav>
+    </header>
+
+    <main class="page-shell">
+      <section class="intro" aria-labelledby="page-title">
+        <p class="eyebrow">Job Board and Internships · Variant 19</p>
+        <h1 id="page-title">Compare the take-home pay behind every offer.</h1>
+        <p class="intro-copy">Estimate monthly net pay for a full-time role, part-time job or internship before choosing between offers.</p>
+      </section>
+
+      <section class="calculator-card" aria-labelledby="calculator-title">
+        <div class="card-heading">
+          <div>
+            <p class="eyebrow">Offer salary breakdown</p>
+            <h2 id="calculator-title">Estimate take-home pay</h2>
+          </div>
+          <span class="card-icon" aria-hidden="true">↗</span>
+        </div>
+        <form action="/calculate" method="post">
+          <div class="field-grid">
+            <div class="field">
+              <label for="gross-salary">Gross monthly salary in the offer</label>
+              <div class="input-wrap">
+                <span aria-hidden="true">¤</span>
+                <input id="gross-salary" name="grossSalary" type="number" min="0" max="{{MAX_AMOUNT}}" step="0.01" data-max="{{MAX_AMOUNT}}" placeholder="e.g. 850000" value="{{GROSS_SALARY}}" required>
+              </div>
+              <small>Enter the monthly amount listed for the role, from 0 to {{MAX_AMOUNT}}, with up to two decimals.</small>
+            </div>
+            <div class="field">
+              <span class="field-label">Standard deduction</span>
+              <div class="input-wrap">
+                <span aria-hidden="true">¤</span>
+                <output class="configured-deduction">{{STANDARD_DEDUCTION}}</output>
+              </div>
+              <small>Configured in config.js. Change the configured amount if required by your assignment.</small>
+            </div>
+          </div>
+          <button class="calculate-button" type="submit">
+            <span>Estimate net pay</span>
+            <span aria-hidden="true">→</span>
+          </button>
+          {{MESSAGE}}
+        </form>
+
+        {{RESULT}}
+      </section>
+
+      <section class="history-section" aria-labelledby="history-title">
+        <div class="history-heading">
+          <div>
+            <p class="eyebrow">Saved locally</p>
+            <h2 id="history-title">Recent calculations</h2>
+          </div>
+          <span class="history-count">{{HISTORY_COUNT}}</span>
+        </div>
+        <div class="history-list">
+          {{HISTORY}}
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>Assignment 1 · Variant 19</span>
+      <span>Prepared by: <strong>Ramazan Alzhanov · Student ID: 254721</strong></span>
+    </footer>
+  </body>
+</html>
