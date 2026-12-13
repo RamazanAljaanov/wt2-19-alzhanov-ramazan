@@ -1,0 +1,16 @@
+{
+  "name": "wt2-19-alzhanov",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Assignment 1, Variant 19 job-offer salary calculator",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test"
+  },
+  "dependencies": {}
+}
