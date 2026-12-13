@@ -1,0 +1,22 @@
+{
+  "owner": {
+    "fullName": "Ramazan Alzhanov",
+    "studentId": "254721"
+  },
+  "record": {
+    "id": "sample-seed-001",
+    "input": {
+      "grossSalary": 100000
+    },
+    "result": {
+      "grossSalary": 100000,
+      "pension": 10000,
+      "medicalInsurance": 2000,
+      "standardDeduction": 0,
+      "taxableIncome": 88000,
+      "incomeTax": 8800,
+      "netSalary": 79200
+    },
+    "createdAt": "2026-01-01T00:00:00.000Z"
+  }
+}
