@@ -9,12 +9,14 @@ function minimumDeadline() {
 export function createItemsController(service) {
   return {
     async list(req, res) {
-      const { items, filters } = await service.list(req.query);
       if (res.locals.responseFormat === 'json') {
+        const { items } = await service.list(req.query);
         res.json(items);
         return;
       }
-      res.render('items/list', { items, filters, message: req.query.msg ?? null });
+      const { msg: message = null, ...query } = req.query;
+      const { items, filters } = await service.list(query);
+      res.render('items/list', { items, filters, message });
     },
 
     show(req, res) {

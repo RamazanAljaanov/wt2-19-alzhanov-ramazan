@@ -9,7 +9,7 @@ import { createItemsRepository } from '../models/items.repository.js';
 async function withApp(run) {
   const directory = await mkdtemp(join(tmpdir(), 'vacancy-api-'));
   const filePath = join(directory, 'vacancies.json');
-  const seed = await readFile(new URL('../data/vacancies.json', import.meta.url), 'utf8');
+  const seed = await readFile(new URL('./fixtures/vacancies.json', import.meta.url), 'utf8');
   await writeFile(filePath, seed, 'utf8');
   const app = createApp({
     repository: createItemsRepository(filePath),
@@ -62,6 +62,7 @@ test('API list rejects unsupported filters, sort keys, orders, and repeated valu
       '?order=sideways',
       '?employment=contract',
       '?sort=title&sort=city',
+      '?msg=deleted',
     ]) {
       const response = await fetch(`${baseUrl}/api/vacancies${query}`);
       const payload = await response.json();
