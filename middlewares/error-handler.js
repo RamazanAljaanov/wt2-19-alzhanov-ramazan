@@ -53,6 +53,7 @@ export function createErrorHandler(logError = (error) => console.error(error)) {
     res.status(statusCode).render('error', {
       statusCode,
       message,
+      details: err.details ?? {},
     });
   };
 }

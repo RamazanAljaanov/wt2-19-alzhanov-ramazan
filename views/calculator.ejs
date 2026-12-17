@@ -1,0 +1,63 @@
+<%- include('partials/header', {
+  title: 'Salary calculator',
+  description: 'Estimate net monthly pay from gross salary using the Variant 19 educational calculator.',
+  currentPath: '/calculator',
+}) %>
+    <main class="page-width page-main">
+      <section class="page-heading">
+        <p class="eyebrow"><span class="eyebrow-dot"></span> A1 calculator · Variant 19</p>
+        <h1>Know what your offer<br><span class="highlight">could mean in your pocket.</span></h1>
+        <p class="page-lede">A simple educational estimate of monthly take-home pay based on the configured deductions.</p>
+      </section>
+      <section class="calculator-layout">
+        <div class="calculator-card">
+          <div class="card-heading">
+            <div><p class="eyebrow">Your estimate</p><h2>Enter the gross monthly salary</h2></div>
+            <span class="card-icon" aria-hidden="true">％</span>
+          </div>
+          <% if (Object.keys(errors).length > 0) { %>
+            <div class="form-alert" role="alert">
+              <strong>Please correct the following:</strong>
+              <ul><% Object.entries(errors).forEach(([field, message]) => { %><li><%= `${field}: ${message}` %></li><% }) %></ul>
+            </div>
+          <% } %>
+          <form action="/calculator" method="get" data-calculator-form>
+            <div class="field">
+              <label for="gross-salary">Gross monthly salary</label>
+              <div class="input-wrap">
+                <span aria-hidden="true">₸</span>
+                <input id="gross-salary" name="grossSalary" type="number" min="0" max="<%= config.maxAmount %>" step="0.01" inputmode="decimal" data-max="<%= config.maxAmount %>" placeholder="e.g. 850000" value="<%= input.grossSalary ?? '' %>" required>
+              </div>
+              <small>Enter 0 to <%= Number(config.maxAmount).toLocaleString('en-US') %>, with up to two decimals.</small>
+            </div>
+            <div class="configured-row">
+              <span>Standard deduction <small>Configured in config.js</small></span>
+              <strong><%= Number(config.standardDeduction).toFixed(2) %></strong>
+            </div>
+            <button class="button button-primary calculate-button" type="submit">Calculate take-home pay <span aria-hidden="true">→</span></button>
+          </form>
+          <% if (result) { %>
+            <section class="result-panel" aria-labelledby="result-title">
+              <div class="result-topline"><h2 id="result-title">Estimated monthly net salary</h2><span class="result-period">PER MONTH</span></div>
+              <p class="net-salary"><%= Number(result.netSalary).toFixed(2) %></p>
+              <div class="breakdown">
+                <div class="breakdown-row"><span>Gross salary</span><strong><%= Number(result.grossSalary).toFixed(2) %></strong></div>
+                <div class="breakdown-row"><span>Pension (<%= config.pensionRate %>%)</span><strong>−<%= Number(result.pension).toFixed(2) %></strong></div>
+                <div class="breakdown-row"><span>Medical insurance (<%= config.medicalInsuranceRate %>%)</span><strong>−<%= Number(result.medicalInsurance).toFixed(2) %></strong></div>
+                <div class="breakdown-row"><span>Standard deduction</span><strong><%= Number(result.standardDeduction).toFixed(2) %></strong></div>
+                <div class="breakdown-row"><span>Income tax (<%= config.incomeTaxRate %>%)</span><strong>−<%= Number(result.incomeTax).toFixed(2) %></strong></div>
+                <div class="breakdown-row taxable-row"><span>Taxable income</span><strong><%= Number(result.taxableIncome).toFixed(2) %></strong></div>
+              </div>
+            </section>
+          <% } %>
+        </div>
+        <aside class="calculator-note">
+          <span class="note-icon" aria-hidden="true">✦</span>
+          <p class="eyebrow">A simple estimate</p>
+          <h2>Clear numbers.<br>No surprises.</h2>
+          <p>This educational calculator applies the rates in the project configuration. It is not tax or financial advice.</p>
+          <a class="text-link" href="/vacancies">Find an opportunity <span aria-hidden="true">→</span></a>
+        </aside>
+      </section>
+    </main>
+<%- include('partials/footer') %>

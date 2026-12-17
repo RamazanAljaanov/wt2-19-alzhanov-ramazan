@@ -74,7 +74,7 @@ function assertSalaryRange(item) {
   if (item.salaryTo < item.salaryFrom) {
     throw new DomainValidationError(
       'The maximum salary must be greater than or equal to the minimum salary.',
-      { salaryTo: 'Must be greater than or equal to the minimum salary.' },
+      { salaryTo: 'Maximum salary must be greater than or equal to minimum salary.' },
     );
   }
 }

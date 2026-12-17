@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="<%= description %>">
+    <title><%= title %> · Worklane</title>
+    <link rel="stylesheet" href="/css/site.css">
+    <script src="/js/app.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="Worklane home">
+        <span class="brand-mark" aria-hidden="true">W</span>
+        <span>worklane<span class="brand-period">.</span></span>
+      </a>
+      <nav class="main-nav" aria-label="Main navigation">
+        <a class="nav-link <%= currentPath === '/vacancies' ? 'is-active' : '' %>" href="/vacancies" aria-current="<%= currentPath === '/vacancies' ? 'page' : 'false' %>">Explore jobs</a>
+        <a class="nav-link <%= currentPath === '/calculator' ? 'is-active' : '' %>" href="/calculator" aria-current="<%= currentPath === '/calculator' ? 'page' : 'false' %>">Salary calculator</a>
+        <a class="nav-link <%= currentPath === '/about' ? 'is-active' : '' %>" href="/about" aria-current="<%= currentPath === '/about' ? 'page' : 'false' %>">About</a>
+      </nav>
+      <a class="button button-small button-dark header-cta" href="/vacancies/new">Post a role <span aria-hidden="true">↗</span></a>
+    </header>
