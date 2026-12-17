@@ -19,8 +19,10 @@ export function createErrorHandler(logError = (error) => console.error(error)) {
       return;
     }
 
-    const statusCode = [400, 404, 409, 413, 415].includes(err.statusCode ?? err.status)
-      ? (err.statusCode ?? err.status)
+    const candidateStatus = err.statusCode ?? err.status
+      ?? (['DomainValidationError', 'ValidationError'].includes(err.name) ? 400 : undefined);
+    const statusCode = [400, 404, 409, 413, 415].includes(candidateStatus)
+      ? candidateStatus
       : 500;
     const message = statusCode >= 500 ? 'Internal server error.' : err.message;
     if (statusCode >= 500) logError(err.stack ?? err);
