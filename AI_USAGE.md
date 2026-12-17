@@ -1,14 +1,13 @@
 # AI Usage Disclosure
 
-**AI Tools Used:** OpenAI Codex - help for with code, Google Gemini - help for plan and structure etc.
+## Assignment 1 carryover
 
-## AI Work Side
-- **Planning & Structure:** Assisted in breaking down Assignment 1 requirements for Variant 19 (Job Board and Internships — Net Salary Calculator) and organizing the modular project structure
-- **Technical Reference:** Provided reference patterns for streaming request body reading (10 KB payload limit) and HTTP error handling (`400`, `404`, `405`, `413`).
-- 
+The original A1 disclosure recorded the use of OpenAI Codex for coding help and Google Gemini for planning and structure. It also credited the student with the A1 calculator, validation, storage, server, interface, testing, documentation, and repository work described in the original disclosure.
 
-## My Work Side
-- **Repository & Git Workflow:** Initialized the `wt2-19-alzhanov` repository, configured `package.json` with zero runtime dependencies, organized meaningful commits on branch `a1`, and prepared the merge into `main` with tag `a1-final`.
-- **Core Logic & Server Integration:** Implemented, reviewed, and debugged the pure calculator (`lib/calculator.js`), server-side validation (`lib/validate.js`), async JSON file storage with a write queue (`lib/storage.js`), and HTTP routing (`server.js`).
-- **UI, Manual Testing & Documentation:** Built and styled the responsive frontend (`public/index.html`, `public/about.html`, `public/style.css`, `public/app.js`), tested all web routes and API endpoints in Postman and the browser (including 360px mobile layout), captured screenshots, and wrote `README.md`.
-- **Testing:** test scenarios for `tests/calculator.test.js`, `tests/http-utils.test.js`, and `tests/server.test.js` using Node.js built-in `node:test` and `node:assert`, including boundary cases for zero taxable income and high-income brackets.
+## Assignment 2
+
+**AI tool:** GitHub Copilot (Copilot app coding agent).
+
+Copilot assisted with applying the assignment specification, implementing the Express 5/EJS MVC structure, vacancy persistence and service rules, validation and error middleware, HTML and JSON routes, views and responsive styling, tests, and this documentation. The A1 calculator implementation in `lib/calculator.js` was retained unchanged.
+
+The project direction specified Variant 19, the vacancy fields and salary-range rule, and that the web interface be completed after the backend. The implementation was verified with the Node.js built-in test suite and browser review of the rendered pages, validation errors, and escaped user content. The XSS demonstration used an isolated temporary data file. No external API or additional runtime dependency was introduced beyond Express and EJS.

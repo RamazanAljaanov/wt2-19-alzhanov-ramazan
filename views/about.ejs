@@ -1,0 +1,26 @@
+<%- include('partials/header', {
+  title: 'About the project',
+  description: 'Project and student information for the Variant 19 Job Board and Internships application.',
+  currentPath: '/about',
+}) %>
+    <main class="page-width page-main">
+      <section class="page-heading">
+        <p class="eyebrow"><span class="eyebrow-dot"></span> Assignment 2 · Variant 19</p>
+        <h1>Built around better<br><span class="highlight">career beginnings.</span></h1>
+        <p class="page-lede">Worklane is a server-rendered job board for full-time roles, part-time work and internships. It brings opportunity discovery and a simple salary estimate into one place.</p>
+      </section>
+      <section class="about-panel">
+        <div>
+          <p class="eyebrow">Project details</p>
+          <h2>One domain, built in layers.</h2>
+          <p class="about-copy">The application is organized with Express 5, EJS and a JSON-backed vacancy repository. The salary calculator carries forward the A1 Variant 19 rules; the salary range rule is checked in the service layer.</p>
+        </div>
+        <dl class="about-details">
+          <div><dt>Student</dt><dd>Ramazan Alzhanov</dd></div>
+          <div><dt>Student ID</dt><dd>254721</dd></div>
+          <div><dt>Variant</dt><dd>19</dd></div>
+          <div><dt>Domain</dt><dd>Job Board and Internships</dd></div>
+        </dl>
+      </section>
+    </main>
+<%- include('partials/footer') %>

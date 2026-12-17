@@ -1,0 +1,86 @@
+<%- include('../partials/header', {
+  title: 'Explore opportunities',
+  description: 'Search and filter job openings and internships across Kazakhstan.',
+  currentPath: '/vacancies',
+}) %>
+    <main class="page-width page-main">
+      <section class="page-heading list-heading">
+        <div>
+          <p class="eyebrow"><span class="eyebrow-dot"></span> Find your next move</p>
+          <h1>Open roles, <span class="highlight">real possibilities.</span></h1>
+          <p class="page-lede">Explore roles from teams across Kazakhstan and find a working style that fits.</p>
+        </div>
+        <a class="button button-primary" href="/vacancies/new">Post a vacancy <span aria-hidden="true">＋</span></a>
+      </section>
+
+      <% if (message === 'deleted') { %>
+        <p class="notice notice-success" role="status">Vacancy deleted successfully.</p>
+      <% } %>
+      <section class="filter-panel" aria-label="Search and filter vacancies">
+        <form action="/vacancies" method="get" class="filter-form">
+          <div class="filter-search field">
+            <label for="q">Search roles</label>
+            <input id="q" name="q" type="search" value="<%= filters.q %>" maxlength="120" placeholder="Title, company or city">
+          </div>
+          <div class="filter-field field">
+            <label for="employment">Employment</label>
+            <select id="employment" name="employment">
+              <option value="" <%= filters.employment === '' ? 'selected' : '' %>>All types</option>
+                  <option value="full-time" <%= filters.employment === 'full-time' ? 'selected' : '' %>>Full-time</option>
+                  <option value="part-time" <%= filters.employment === 'part-time' ? 'selected' : '' %>>Part-time</option>
+              <option value="internship" <%= filters.employment === 'internship' ? 'selected' : '' %>>Internship</option>
+            </select>
+          </div>
+          <div class="filter-field field">
+            <label for="sort">Sort by</label>
+            <select id="sort" name="sort">
+              <option value="deadline" <%= filters.sort === 'deadline' ? 'selected' : '' %>>Closing soon</option>
+              <option value="salaryFrom" <%= filters.sort === 'salaryFrom' ? 'selected' : '' %>>Minimum salary</option>
+              <option value="salaryTo" <%= filters.sort === 'salaryTo' ? 'selected' : '' %>>Maximum salary</option>
+              <option value="title" <%= filters.sort === 'title' ? 'selected' : '' %>>Role title</option>
+              <option value="company" <%= filters.sort === 'company' ? 'selected' : '' %>>Company</option>
+            </select>
+          </div>
+          <div class="filter-field field">
+            <label for="order">Order</label>
+            <select id="order" name="order">
+              <option value="asc" <%= filters.order === 'asc' ? 'selected' : '' %>>Ascending</option>
+              <option value="desc" <%= filters.order === 'desc' ? 'selected' : '' %>>Descending</option>
+            </select>
+          </div>
+          <button class="button button-dark filter-submit" type="submit">Show roles <span aria-hidden="true">→</span></button>
+        </form>
+      </section>
+
+      <div class="results-bar">
+        <p><strong><%= items.length %></strong> <%= items.length === 1 ? 'opportunity' : 'opportunities' %></p>
+        <span>Thoughtful work, closer to home.</span>
+      </div>
+      <% if (items.length === 0) { %>
+        <section class="empty-state">
+          <span class="empty-icon" aria-hidden="true">⌕</span>
+          <h2>No matches just yet</h2>
+          <p>Try a different search or clear the employment filter.</p>
+          <a class="text-link" href="/vacancies">See all opportunities <span aria-hidden="true">→</span></a>
+        </section>
+      <% } else { %>
+        <section class="vacancy-grid" aria-label="Vacancies">
+          <% items.forEach((item) => { %>
+            <article class="vacancy-card">
+              <div class="vacancy-card-top">
+                <span class="company-glyph <%= item.remote ? 'glyph-blue' : 'glyph-green' %>" aria-hidden="true"><%= item.company.slice(0, 1).toUpperCase() %></span>
+                <span class="pill <%= item.employment === 'internship' ? 'pill-orange' : 'pill-green' %>"><%= item.employment === 'full-time' ? 'Full-time' : item.employment === 'part-time' ? 'Part-time' : 'Internship' %></span>
+              </div>
+              <p class="company-name"><%= item.company %></p>
+              <h2><a href="/vacancies/<%= encodeURIComponent(item.id) %>"><%= item.title %></a></h2>
+              <p class="vacancy-location"><span aria-hidden="true">⌖</span> <%= item.city %><span class="location-divider">·</span><%= item.remote ? 'Remote friendly' : 'On-site' %></p>
+              <div class="vacancy-card-bottom">
+                <div><strong><%= Number(item.salaryFrom).toLocaleString('en-US') %> – <%= Number(item.salaryTo).toLocaleString('en-US') %></strong><span>monthly salary range</span></div>
+                <a class="round-link" href="/vacancies/<%= encodeURIComponent(item.id) %>" aria-label="View <%= item.title %>">↗</a>
+              </div>
+            </article>
+          <% }) %>
+        </section>
+      <% } %>
+    </main>
+<%- include('../partials/footer') %>

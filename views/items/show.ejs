@@ -1,0 +1,38 @@
+<%- include('../partials/header', {
+  title: item.title,
+  description: 'Vacancy details and salary range.',
+  currentPath: '/vacancies',
+}) %>
+    <main class="page-width page-main">
+      <a class="back-link" href="/vacancies"><span aria-hidden="true">←</span> Back to opportunities</a>
+      <% if (message === 'created') { %>
+        <p class="notice notice-success" role="status">Vacancy created successfully.</p>
+      <% } else if (message === 'updated') { %>
+        <p class="notice notice-success" role="status">Vacancy updated successfully.</p>
+      <% } %>
+      <article class="detail-card">
+        <div class="detail-topline">
+          <span class="company-glyph glyph-blue" aria-hidden="true"><%= item.company.slice(0, 1).toUpperCase() %></span>
+          <span class="pill <%= item.employment === 'internship' ? 'pill-orange' : 'pill-green' %>"><%= item.employment === 'full-time' ? 'Full-time' : item.employment === 'part-time' ? 'Part-time' : 'Internship' %></span>
+        </div>
+        <p class="company-name"><%= item.company %></p>
+        <h1><%= item.title %></h1>
+        <p class="vacancy-location"><span aria-hidden="true">⌖</span> <%= item.city %><span class="location-divider">·</span><%= item.remote ? 'Remote friendly' : 'On-site' %></p>
+        <div class="detail-salary">
+          <span class="eyebrow">Monthly salary range</span>
+          <strong><%= Number(item.salaryFrom).toLocaleString('en-US') %> – <%= Number(item.salaryTo).toLocaleString('en-US') %></strong>
+        </div>
+        <dl class="detail-facts">
+          <div><dt>Work arrangement</dt><dd><%= item.remote ? 'Remote friendly' : 'On-site' %></dd></div>
+          <div><dt>Employment type</dt><dd><%= item.employment === 'full-time' ? 'Full-time' : item.employment === 'part-time' ? 'Part-time' : 'Internship' %></dd></div>
+          <div><dt>Apply by</dt><dd><%= new Date(`${item.deadline}T00:00:00`).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) %></dd></div>
+        </dl>
+        <div class="detail-actions">
+          <a class="button button-primary" href="/vacancies/<%= encodeURIComponent(item.id) %>/edit">Edit vacancy <span aria-hidden="true">↗</span></a>
+          <form action="/vacancies/<%= encodeURIComponent(item.id) %>/delete" method="post" data-confirm="Delete this vacancy? This action cannot be undone.">
+            <button class="button button-quiet" type="submit">Delete</button>
+          </form>
+        </div>
+      </article>
+    </main>
+<%- include('../partials/footer') %>

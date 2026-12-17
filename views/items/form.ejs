@@ -1,0 +1,93 @@
+<%- include('../partials/header', {
+  title,
+  description: 'Create or update a vacancy listing.',
+  currentPath: '/vacancies',
+}) %>
+    <main class="page-width page-main">
+      <a class="back-link" href="<%= item ? `/vacancies/${encodeURIComponent(item.id)}` : '/vacancies' %>"><span aria-hidden="true">←</span> <%= item ? 'Back to vacancy' : 'Back to opportunities' %></a>
+      <section class="form-layout">
+        <div class="form-intro">
+          <p class="eyebrow"><span class="eyebrow-dot"></span> Share an opportunity</p>
+          <h1><%= title %></h1>
+          <p class="page-lede">Give candidates the details they need to picture themselves on your team.</p>
+          <div class="form-tip"><span aria-hidden="true">✦</span><p>Clear salary ranges and deadlines help people make confident decisions.</p></div>
+        </div>
+        <div class="form-card">
+          <% if (Object.keys(errors).length > 0) { %>
+            <div class="form-alert" role="alert">
+              <strong>Check the details below</strong>
+              <ul>
+                <% Object.entries(errors).forEach(([field, message]) => { %>
+                  <li><%= field === 'form' ? message : `${field}: ${message}` %></li>
+                <% }) %>
+              </ul>
+            </div>
+          <% } %>
+          <form action="<%= action %>" method="post" class="vacancy-form">
+            <div class="field">
+              <label for="title">Role title</label>
+              <input id="title" name="title" type="text" minlength="2" maxlength="120" value="<%= values.title ?? '' %>" placeholder="e.g. Junior product designer" required aria-invalid="<%= errors.title ? 'true' : 'false' %>" aria-describedby="<%= errors.title ? 'title-error' : '' %>">
+              <% if (errors.title) { %><small class="field-error" id="title-error"><%= errors.title %></small><% } %>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="company">Company</label>
+                <input id="company" name="company" type="text" minlength="2" maxlength="120" value="<%= values.company ?? '' %>" placeholder="Company name" required aria-invalid="<%= errors.company ? 'true' : 'false' %>" aria-describedby="<%= errors.company ? 'company-error' : '' %>">
+                <% if (errors.company) { %><small class="field-error" id="company-error"><%= errors.company %></small><% } %>
+              </div>
+              <div class="field">
+                <label for="city">City</label>
+                <input id="city" name="city" type="text" minlength="2" maxlength="80" value="<%= values.city ?? '' %>" placeholder="e.g. Almaty" required aria-invalid="<%= errors.city ? 'true' : 'false' %>" aria-describedby="<%= errors.city ? 'city-error' : '' %>">
+                <% if (errors.city) { %><small class="field-error" id="city-error"><%= errors.city %></small><% } %>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="employment">Employment type</label>
+                <select id="employment" name="employment" required aria-invalid="<%= errors.employment ? 'true' : 'false' %>" aria-describedby="<%= errors.employment ? 'employment-error' : '' %>">
+                  <option value="" disabled <%= values.employment ? '' : 'selected' %>>Choose a type</option>
+                  <option value="full-time" <%= values.employment === 'full-time' ? 'selected' : '' %>>Full-time</option>
+                  <option value="part-time" <%= values.employment === 'part-time' ? 'selected' : '' %>>Part-time</option>
+                  <option value="internship" <%= values.employment === 'internship' ? 'selected' : '' %>>Internship</option>
+                </select>
+                <% if (errors.employment) { %><small class="field-error" id="employment-error"><%= errors.employment %></small><% } %>
+              </div>
+              <div class="field">
+                <label for="remote">Work arrangement</label>
+                <select id="remote" name="remote" required aria-invalid="<%= errors.remote ? 'true' : 'false' %>" aria-describedby="<%= errors.remote ? 'remote-error' : '' %>">
+                  <option value="true" <%= values.remote === true || values.remote === 'true' ? 'selected' : '' %>>Remote friendly</option>
+                  <option value="false" <%= values.remote === false || values.remote === 'false' || values.remote === undefined ? 'selected' : '' %>>On-site</option>
+                </select>
+                <% if (errors.remote) { %><small class="field-error" id="remote-error"><%= errors.remote %></small><% } %>
+              </div>
+            </div>
+            <fieldset class="salary-fieldset">
+              <legend>Monthly salary range</legend>
+              <div class="form-row">
+                <div class="field">
+                  <label for="salaryFrom">From</label>
+                  <input id="salaryFrom" name="salaryFrom" type="number" min="0" max="999999999" step="any" value="<%= values.salaryFrom ?? '' %>" placeholder="250000" required aria-invalid="<%= errors.salaryFrom ? 'true' : 'false' %>" aria-describedby="<%= errors.salaryFrom ? 'salaryFrom-error' : '' %>">
+                  <% if (errors.salaryFrom) { %><small class="field-error" id="salaryFrom-error"><%= errors.salaryFrom %></small><% } %>
+                </div>
+                <div class="field">
+                  <label for="salaryTo">To</label>
+                  <input id="salaryTo" name="salaryTo" type="number" min="0" max="999999999" step="any" value="<%= values.salaryTo ?? '' %>" placeholder="400000" required aria-invalid="<%= errors.salaryTo ? 'true' : 'false' %>" aria-describedby="<%= errors.salaryTo ? 'salaryTo-error' : '' %>">
+                  <% if (errors.salaryTo) { %><small class="field-error" id="salaryTo-error"><%= errors.salaryTo %></small><% } %>
+                </div>
+              </div>
+              <p class="field-hint">The maximum must be equal to or above the minimum.</p>
+            </fieldset>
+            <div class="field">
+              <label for="deadline">Application deadline</label>
+              <input id="deadline" name="deadline" type="date" min="<%= minimumDeadline %>" value="<%= values.deadline ?? '' %>" required aria-invalid="<%= errors.deadline ? 'true' : 'false' %>" aria-describedby="<%= errors.deadline ? 'deadline-error' : '' %>">
+              <% if (errors.deadline) { %><small class="field-error" id="deadline-error"><%= errors.deadline %></small><% } %>
+            </div>
+            <div class="form-actions">
+              <a class="button button-quiet" href="<%= item ? `/vacancies/${encodeURIComponent(item.id)}` : '/vacancies' %>">Cancel</a>
+              <button class="button button-primary" type="submit"><%= item ? 'Save changes' : 'Publish vacancy' %> <span aria-hidden="true">→</span></button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </main>
+<%- include('../partials/footer') %>

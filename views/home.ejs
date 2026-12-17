@@ -1,0 +1,66 @@
+<%- include('partials/header', {
+  title: 'Find your next opportunity',
+  description: 'Explore realistic job and internship opportunities in Kazakhstan and estimate your monthly net salary.',
+  currentPath: '/',
+}) %>
+    <main>
+      <section class="hero page-width">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot"></span> A better way to find your next move</p>
+          <h1>Work that fits<br>your <span class="highlight">next chapter.</span></h1>
+          <p class="hero-description">Discover thoughtful roles, internships and flexible work from teams building what is next in Kazakhstan.</p>
+          <div class="hero-actions">
+            <a class="button button-primary" href="/vacancies">Explore open roles <span aria-hidden="true">→</span></a>
+            <a class="text-link" href="/calculator">Estimate your take-home pay <span aria-hidden="true">↗</span></a>
+          </div>
+          <div class="hero-proof">
+            <span class="proof-mark" aria-hidden="true">✦</span>
+            <span>Made for people ready to grow.</span>
+          </div>
+        </div>
+        <div class="hero-visual" aria-hidden="true">
+          <div class="visual-orbit orbit-one"></div>
+          <div class="visual-orbit orbit-two"></div>
+          <div class="visual-spark spark-one">✦</div>
+          <div class="visual-spark spark-two">✳</div>
+          <div class="opportunity-card opportunity-main">
+            <div class="opportunity-top">
+              <span class="company-glyph glyph-blue">S</span>
+              <span class="pill pill-green">Just listed</span>
+            </div>
+            <p class="opportunity-label">Steppe Digital</p>
+            <h2>Junior Node.js Developer</h2>
+            <div class="opportunity-tags"><span>Almaty</span><span>Full-time</span><span>Remote</span></div>
+            <div class="opportunity-bottom"><strong>450k – 650k</strong><span>monthly</span></div>
+          </div>
+          <div class="opportunity-card opportunity-mini">
+            <span class="company-glyph glyph-orange">N</span>
+            <div><strong>New internship</strong><span>Nomad Labs · Astana</span></div>
+            <span class="mini-arrow">↗</span>
+          </div>
+          <div class="visual-caption"><span class="caption-dot"></span> Small steps. Big possibilities.</div>
+        </div>
+      </section>
+
+      <section class="home-bottom page-width" aria-label="What you can do">
+        <div class="bottom-intro">
+          <p class="eyebrow">A little more clarity</p>
+          <h2>Find the role.<br>Know the numbers.</h2>
+        </div>
+        <a class="feature-card" href="/vacancies">
+          <span class="feature-number">01</span>
+          <span class="feature-icon icon-jobs" aria-hidden="true">↗</span>
+          <h3>Explore opportunities</h3>
+          <p>Search by role, company or city, then narrow the list to the work style you want.</p>
+          <span class="feature-link">Browse vacancies <span aria-hidden="true">→</span></span>
+        </a>
+        <a class="feature-card" href="/calculator">
+          <span class="feature-number">02</span>
+          <span class="feature-icon icon-calc" aria-hidden="true">％</span>
+          <h3>Compare take-home pay</h3>
+          <p>See an educational estimate of net salary before you make your next move.</p>
+          <span class="feature-link">Open calculator <span aria-hidden="true">→</span></span>
+        </a>
+      </section>
+    </main>
+<%- include('partials/footer') %>

@@ -1,0 +1,26 @@
+<%- include('partials/header', {
+  title: `Request error · ${statusCode}`,
+  description: 'The request could not be completed.',
+  currentPath: '',
+}) %>
+    <main class="page-width page-main">
+      <section class="error-card">
+        <span class="error-code"><%= statusCode %></span>
+        <p class="eyebrow">A small detour</p>
+        <% if (statusCode === 404) { %>
+          <h1>We could not find<br><span class="highlight">that page.</span></h1>
+        <% } else if (statusCode === 400) { %>
+          <h1>Let’s check<br><span class="highlight">that request.</span></h1>
+        <% } else { %>
+          <h1>Something went<br><span class="highlight">off track.</span></h1>
+        <% } %>
+        <p class="page-lede"><%= message %></p>
+        <% if (Object.keys(details).length > 0) { %>
+          <ul class="error-details">
+            <% Object.entries(details).forEach(([field, detail]) => { %><li><strong><%= field %>:</strong> <%= detail %></li><% }) %>
+          </ul>
+        <% } %>
+        <a class="button button-primary" href="/">Return home <span aria-hidden="true">→</span></a>
+      </section>
+    </main>
+<%- include('partials/footer') %>
