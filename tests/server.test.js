@@ -13,7 +13,7 @@ async function withApp(run, {
 } = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'worklane-app-'));
   const filePath = join(directory, 'vacancies.json');
-  const initialData = data ?? await readFile(new URL('../data/vacancies.json', import.meta.url), 'utf8');
+  const initialData = data ?? await readFile(new URL('./fixtures/vacancies.json', import.meta.url), 'utf8');
   await writeFile(filePath, initialData, 'utf8');
   const app = createApp({
     repository: createItemsRepository(filePath),
@@ -139,9 +139,11 @@ test('HTML CRUD uses shared validation, service rule, loaded records, and 303 re
       body: vacancyForm({ salaryFrom: '700000', salaryTo: '500000' }),
     });
     const invalidHtml = await invalid.text();
-    assert.equal(invalid.status, 400);
+    assert.equal(invalid.status, 409);
+    assert.match(invalidHtml, /The maximum salary must be greater than or equal to the minimum salary\./);
     assert.match(invalidHtml, /Maximum salary must be greater than or equal/);
     assert.match(invalidHtml, /value="700000"/);
+    assert.match(invalidHtml, /value="500000"/);
 
     const created = await fetch(`${baseUrl}/vacancies`, {
       method: 'POST',
@@ -171,7 +173,7 @@ test('HTML CRUD uses shared validation, service rule, loaded records, and 303 re
       body: vacancyForm({ title: 'Updated Role', salaryFrom: '800000', salaryTo: '300000' }),
     });
     const invalidUpdateHtml = await invalidUpdate.text();
-    assert.equal(invalidUpdate.status, 400);
+    assert.equal(invalidUpdate.status, 409);
     assert.match(invalidUpdateHtml, /value="Updated Role"/);
     assert.match(invalidUpdateHtml, /Maximum salary must be greater than or equal/);
 
@@ -192,6 +194,10 @@ test('HTML CRUD uses shared validation, service rule, loaded records, and 303 re
     });
     assert.equal(deleted.status, 303);
     assert.equal(deleted.headers.get('location'), '/vacancies?msg=deleted');
+    const deletedDestination = await fetch(new URL(deleted.headers.get('location'), baseUrl));
+    const deletedHtml = await deletedDestination.text();
+    assert.equal(deletedDestination.status, 200);
+    assert.match(deletedHtml, /Vacancy deleted successfully\./);
     const records = JSON.parse(await readFile(filePath, 'utf8'));
     assert.equal(records.length, 8);
   });

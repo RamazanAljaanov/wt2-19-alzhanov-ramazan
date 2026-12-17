@@ -37,13 +37,15 @@ export function createErrorHandler(logError = (error) => console.error(error)) {
       return;
     }
 
-    if (statusCode === 400 && req.method === 'POST' && formAction(req)) {
+    if ([400, 409].includes(statusCode) && req.method === 'POST' && formAction(req)) {
       const editing = Boolean(req.item);
-      res.status(400).render('items/form', {
+      res.status(statusCode).render('items/form', {
         title: editing ? 'Edit vacancy' : 'Post a vacancy',
         item: req.item ?? null,
         values: { ...req.body, ...(req.validatedData ?? {}) },
-        errors: err.details ?? { form: message },
+        errors: statusCode === 409
+          ? { ...(err.details ?? {}), form: message }
+          : err.details ?? { form: message },
         action: req.path,
         minimumDeadline: minimumDeadline(),
       });

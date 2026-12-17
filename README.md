@@ -48,7 +48,7 @@ Each vacancy has a UUID `id`, `createdAt`, and `updatedAt`, in addition to:
 
 The shared `VACANCY_SCHEMA` is used by both create and update routes. The validator converts form values to their domain types, reports every invalid field, and preserves submitted values on the 400 response.
 
-**Service-layer rule:** `salaryTo` must be greater than or equal to `salaryFrom`. A violation returns HTTP 400 and the form identifies the `salaryTo` field. The same rule is checked for both create and update.
+**Service-layer rule:** `salaryTo` must be greater than or equal to `salaryFrom`. A violation returns HTTP 409 and the form identifies the `salaryTo` field. The same rule is checked for both create and update.
 
 ## HTML pages
 
