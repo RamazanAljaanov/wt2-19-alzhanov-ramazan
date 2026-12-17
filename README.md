@@ -1,76 +1,105 @@
-# Assignment 1 — Variant 19: Job Board and Internships
+# Worklane — Assignment 2, Variant 19
 
-## Project domain
+Worklane is a server-rendered job board for **Job Board and Internships**. It supports vacancy CRUD, keyword search, employment filtering and sorting, alongside the A1 net-salary calculator.
 
-Variant 19's A1 calculator is a net-salary estimator for candidates comparing **Job Board and Internships** offers. It estimates monthly take-home pay after pension contributions, medical insurance, and income tax for full-time, part-time, or internship roles. The variant's main resource is `Vacancy`, but vacancy listings and applications are assigned to later course layers; they are intentionally not added to this A1 calculator.
+## Requirements and run
 
-## Requirements and installation
-
-- Node.js 24 LTS or newer
-- No third-party runtime dependencies
+- Node.js 24 or newer
+- Express 5 and EJS are the only runtime dependencies
 
 ```sh
 npm install
 npm start
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Start the development server with automatic restarts using `npm run dev`. Run tests with `npm test`.
+Open [http://localhost:3000](http://localhost:3000). Set `PORT` to choose another port; it defaults to `3000`. For automatic restarts use `npm run dev`. Run the test suite with `npm test`.
 
-The server creates `data/history.json` with an empty JSON array when the file is missing. `data/seed.json` contains the owner name and student ID alongside a sample calculation record; it is never imported into calculation history.
+Vacancies are persisted in `data/vacancies.json`. The repository reads and writes this JSON file with `fs/promises`; no database or external service is used in A2.
 
-## Environment variables
+## Architecture
 
-`PORT` sets the HTTP server port and defaults to `3000`; it must be an integer from `0` through `65535`. `.env.example` provides a sample setting. The app does not load `.env` automatically: set the variable in the shell before `npm start`, or use Node's `--env-file` option with a copied `.env` file.
+| Layer | Location | Responsibility |
+|---|---|---|
+| App and server | `app.js`, `server.js` | Configure/export the Express app separately from the listener |
+| Routers | `routes/` | Declare page, vacancy, calculator and JSON routes |
+| Controllers | `controllers/` | Share vacancy service behavior between HTML and JSON responses |
+| Service | `services/items.service.js` | Search, filtering, sorting and domain rules |
+| Repository | `models/items.repository.js` | Serialize access to the vacancy JSON file |
+| Middleware | `middlewares/` | Request logger, schema validator, item loader, 404 and central error handler |
+| Views and assets | `views/`, `public/` | Escaped EJS pages, shared header/footer, responsive CSS and client-side checks |
+| A1 calculator | `lib/calculator.js` | Unchanged salary calculation logic |
 
-```powershell
-$env:PORT = "8080"; npm start
-```
+Middleware order in `app.js` is parsers and static assets, request logger, routers, not-found handler, and central error handler. Express 5 forwards rejected async route promises to the error handler.
 
-```sh
-PORT=8080 npm start
-```
+## Vacancy fields and validation
 
-## Variant 19 requirements and project decisions
+Each vacancy has a UUID `id`, `createdAt`, and `updatedAt`, in addition to:
 
-**Variant card requirements:** Variant 19 A1 is a take-home-pay calculator for job and internship offers; vacancy CRUD is left for its later assignment layer. Pension is 10% of gross salary, medical insurance is 2%, and income tax is 10% of `max(gross salary - pension - medical insurance - standard deduction, 0)`. The card requires the standard deduction to come from `config.js` but does not state its amount. Therefore, **0.00 is the project's configuration default**, not a value specified by the variant card; it is not a form or query input. Gross salary accepts non-negative amounts up to 10,000,000 with up to two decimals, and the same bounds are expressed in the browser and enforced strictly by the server. Calculation intermediates retain full precision and only returned amounts are rounded to cents.
+| Field | Type and constraints |
+|---|---|
+| `title` | String, 2–120 characters |
+| `company` | String, 2–120 characters |
+| `city` | String, 2–80 characters |
+| `employment` | `full-time`, `part-time`, or `internship` |
+| `salaryFrom` | Number, 0–999,999,999 |
+| `salaryTo` | Number, 0–999,999,999 |
+| `remote` | Boolean |
+| `deadline` | Future date (`YYYY-MM-DD`) |
 
-**Project decision:** The result UI labels income tax as **“Налог не начислен”** when the calculated `incomeTax` is exactly zero, and **“Налог начислен”** when `incomeTax` is greater than zero. The badge uses both distinct colors and visible text (and is announced as a status). This is an application presentation choice, not a salary category or rule specified by the Variant 19 card. No currency is inferred.
+The shared `VACANCY_SCHEMA` is used by both create and update routes. The validator converts form values to their domain types, reports every invalid field, and preserves submitted values on the 400 response.
 
-## Routes
+**Service-layer rule:** `salaryTo` must be greater than or equal to `salaryFrom`. A violation returns HTTP 400 and the form identifies the `salaryTo` field. The same rule is checked for both create and update.
+
+## HTML pages
 
 | Method | Path | Purpose and response |
 |---|---|---|
-| `GET` | `/` | Job-offer salary calculator, latest result, and newest 10 history entries as HTML |
-| `GET` | `/style.css` | Responsive stylesheet |
-| `GET` | `/app.js` | Matching client-side gross-salary validation |
-| `POST` | `/calculate` | URL-encoded form; HTML `200` on success, HTML `400` with field errors and retained input, `413` over 10 KiB |
-| `GET` | `/api/calculate?grossSalary=...` | JSON `{ input, result, calculatedAt }`; validation errors return `400` with `{ error: "ValidationError", details }` |
-| `GET` | `/api/history?limit=1..100` | Direct JSON array, newest first; default limit is 20 |
-| `DELETE` | `/api/history` | Clear history; `204` with no response body |
-| `GET` | `/about` | Project domain, variant, and student identity |
+| `GET` | `/` | Home page and links to vacancies and calculator |
+| `GET` | `/vacancies` | Vacancy list with `q`, `employment`, `sort`, and `order` |
+| `GET` | `/vacancies/new` | Empty vacancy form |
+| `POST` | `/vacancies` | Create; `303` to the new vacancy or `400` form with errors and values |
+| `GET` | `/vacancies/:id` | Vacancy details; `404` page when missing |
+| `GET` | `/vacancies/:id/edit` | Filled edit form; `404` when missing |
+| `POST` | `/vacancies/:id` | Update; `303` to details or `400` form with errors |
+| `POST` | `/vacancies/:id/delete` | Delete after browser confirmation; `303` to the list |
+| `GET` | `/calculator?grossSalary=...` | A1 salary calculator; invalid input returns `400` |
+| `GET` | `/about` | Student, variant and domain information |
 
-A successful form result shows **Calculate again** and **Last 10 calculations** links. The HTML page lists only the newest 10 entries; the JSON history endpoint retains its default limit of 20.
+Successful create, update and delete requests use Post/Redirect/Get. The vacancy list retains search, filter and sort selections after submission. Supported sort keys are `title`, `company`, `city`, `employment`, `salaryFrom`, `salaryTo`, and `deadline`; `order` is `asc` or `desc`. Unsupported filters, sort keys, orders, or repeated values return `400`.
 
-Malformed request targets return a controlled `400`; unknown routes return `404` (JSON for `/api/...`, HTML otherwise). A known route with an unsupported method returns `405` with an `Allow` header. Each completed request is logged as one plain-text line: `<ISO timestamp> <method> <path> <status> <elapsed>ms`. Calculation history records use exactly `{ id, input, result, createdAt }`; writes are serialized and up to 100 newest records are retained.
+Example: `/vacancies?q=analyst&employment=internship&sort=salaryFrom&order=desc`.
 
-## Evidence screenshots
+## JSON endpoints
 
-These screenshots were captured from the running application:
+These are read-only vacancy endpoints plus the retained calculator endpoint:
 
-- Desktop job-offer calculator form: [calculator-form.png](docs/screenshots/calculator-form.png)
-- Successful take-home-pay estimate: [successful-result.png](docs/screenshots/successful-result.png)
-- Form validation response (`400`): [validation-error.png](docs/screenshots/validation-error.png)
-- API calculation JSON response in the browser: [api-calculation.png](docs/screenshots/api-calculation.png)
-- API request and `200 OK` JSON response in Postman's Lightweight API Client: [postman-api-calculation.png](docs/screenshots/postman-api-calculation.png)
-- Responsive layout at a 360px viewport: [mobile-360.png](docs/screenshots/mobile-360.png)
+| Method | Path | Success and errors |
+|---|---|---|
+| `GET` | `/api/vacancies` | JSON array; supports the same search, filter and sort query as the HTML list; invalid query returns `400` |
+| `GET` | `/api/vacancies/:id` | JSON vacancy; missing item returns `404` with `{ "error": "NotFound", "message": "…" }` |
+| `GET` | `/api/calculate?grossSalary=...` | A1 calculator result; invalid input returns `400` JSON |
 
-The Postman screenshot records a real request to `/api/calculate?grossSalary=850000` and its successful JSON response. A browser check at 360 CSS pixels confirmed the form uses one column without horizontal overflow.
+For example, `/api/vacancies?employment=part-time&sort=deadline&order=asc` returns a JSON array. Unknown `/api/...` paths return JSON `404`; other unknown paths render the HTML error page.
 
-The student name and Student ID are shown in the page footer and `/about`, and in the separate seed owner record.
+## A1 salary calculator
 
-## Seed record
+The Variant 19 calculator remains available at `/calculator`, and `/api/calculate` returns the JSON result. `lib/calculator.js` is unchanged. The configured pension, medical-insurance, income-tax rates and standard deduction remain in `config.js`. A1 calculator unit tests continue to run under `npm test`.
 
-`data/seed.json` labels the sample record owner separately from the nested calculation record. The nested record retains the required `{ id, input, result, createdAt }` shape. It is illustrative and is not copied into `data/history.json`.
+## Screenshots
+
+- Home: [a2-home.png](docs/screenshots/a2-home.png)
+- Vacancy list filtered to internships: [a2-vacancies-filtered.png](docs/screenshots/a2-vacancies-filtered.png)
+- Create form with salary-range validation errors and retained values: [a2-form-errors.png](docs/screenshots/a2-form-errors.png)
+- Vacancy details: [a2-vacancy-detail.png](docs/screenshots/a2-vacancy-detail.png)
+- Custom 404 page: [a2-not-found.png](docs/screenshots/a2-not-found.png)
+- XSS check — `<script>alert(1)</script>` is displayed as escaped text: [a2-xss-escaped.png](docs/screenshots/a2-xss-escaped.png)
+- A1 calculator estimate: [a2-calculator.png](docs/screenshots/a2-calculator.png)
+
+The XSS check was exercised by creating a vacancy with the script-like title in an isolated temporary data file, then verifying that the response contains escaped markup and no executable script.
+
+## Student identity
+
+The shared footer on every HTML page and one seed vacancy include **Ramazan Alzhanov · Student ID 254721**.
 
 ## AI usage
 

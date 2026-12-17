@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Assignment 1, Variant 19 job-offer salary calculator",
+  "description": "Assignment 2, Variant 19 job board with A1 salary calculator",
   "engines": {
     "node": ">=24"
   },
