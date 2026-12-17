@@ -1,360 +1,257 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { connect } from 'node:net';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createAppServer } from '../server.js';
+import { createApp } from '../app.js';
+import { createItemsRepository } from '../models/items.repository.js';
 
-function sendRawRequest(port, requestText) {
-  return new Promise((resolve, reject) => {
-    const socket = connect(port, '127.0.0.1');
-    let response = '';
-    socket.setEncoding('utf8');
-    socket.setTimeout(3000, () => socket.destroy(new Error('Raw HTTP request timed out.')));
-    socket.once('connect', () => socket.end(requestText));
-    socket.on('data', (chunk) => { response += chunk; });
-    socket.once('end', () => resolve(response));
-    socket.once('error', reject);
+async function withApp(run, {
+  data,
+  logger = () => {},
+  errorLogger = () => {},
+} = {}) {
+  const directory = await mkdtemp(join(tmpdir(), 'worklane-app-'));
+  const filePath = join(directory, 'vacancies.json');
+  const initialData = data ?? await readFile(new URL('../data/vacancies.json', import.meta.url), 'utf8');
+  await writeFile(filePath, initialData, 'utf8');
+  const app = createApp({
+    repository: createItemsRepository(filePath),
+    logger,
+    errorLogger,
   });
-}
-
-async function withServer(run, { initialHistory, logger } = {}) {
-  const directory = await mkdtemp(join(tmpdir(), 'salary-calculator-'));
-  const historyFile = join(directory, 'data', 'history.json');
-  if (initialHistory !== undefined) {
-    await mkdir(join(directory, 'data'), { recursive: true });
-    await writeFile(historyFile, initialHistory, 'utf8');
-  }
-  const server = createAppServer({ historyFile, logger });
-  await server.ready;
+  const server = app.listen(0, '127.0.0.1');
   await new Promise((resolve, reject) => {
+    server.once('listening', resolve);
     server.once('error', reject);
-    server.listen(0, '127.0.0.1', resolve);
   });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
 
   try {
-    await run(`http://127.0.0.1:${server.address().port}`, historyFile);
+    await run(baseUrl, filePath);
   } finally {
-    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    await new Promise((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+    });
     await rm(directory, { recursive: true, force: true });
   }
 }
 
-test('serves labeled responsive pages, client validation, and creates empty history', async () => {
-  await withServer(async (baseUrl, historyFile) => {
+function futureDate(days = 30) {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+function vacancyForm(overrides = {}) {
+  return new URLSearchParams({
+    title: 'Junior Platform Engineer',
+    company: 'Steppe Systems',
+    city: 'Almaty',
+    employment: 'full-time',
+    salaryFrom: '450000',
+    salaryTo: '650000',
+    remote: 'true',
+    deadline: futureDate(),
+    ...overrides,
+  });
+}
+
+test('home, about, calculator, and static assets render with project identity', async () => {
+  await withApp(async (baseUrl) => {
     const home = await fetch(baseUrl);
-    const html = await home.text();
+    const homeHtml = await home.text();
     assert.equal(home.status, 200);
-    assert.match(home.headers.get('content-type'), /text\/html/);
-    assert.match(html, /Job Offer Calculator/);
-    assert.match(html, /Compare the take-home pay behind every offer/);
-    assert.match(html, /full-time role, part-time job or internship/);
-    assert.match(html, /Prepared by:.*Ramazan Alzhanov.*Student ID: 254721/);
-    assert.match(html, /action="\/calculate"/);
-    assert.match(html, /data-max="10000000"/);
-    assert.match(html, /type="number"/);
-    assert.match(html, /min="0"/);
-    assert.match(html, /max="10000000"/);
-    assert.match(html, /step="0\.01"/);
-    assert.match(html, /required/);
-    assert.doesNotMatch(html, /name="standardDeduction"/);
-    assert.doesNotMatch(html, /Calculate again/);
-
-    const style = await fetch(`${baseUrl}/style.css`);
-    assert.equal(style.status, 200);
-    assert.match(style.headers.get('content-type'), /text\/css/);
-    const stylesheet = await style.text();
-    assert.match(stylesheet, /@media/);
-    assert.match(stylesheet, /\.tax-status--charged\s*\{[^}]*color:\s*#[\da-f]{6}/i);
-    assert.match(stylesheet, /\.tax-status--not-charged\s*\{[^}]*color:\s*#[\da-f]{6}/i);
-
-    const clientScript = await fetch(`${baseUrl}/app.js`);
-    assert.equal(clientScript.status, 200);
-    assert.match(await clientScript.text(), /amountPattern/);
+    assert.match(homeHtml, /Work that fits/);
+    assert.match(homeHtml, /href="\/vacancies"/);
+    assert.match(homeHtml, /Ramazan Alzhanov · Student ID: 254721/);
 
     const about = await fetch(`${baseUrl}/about`);
     const aboutHtml = await about.text();
     assert.equal(about.status, 200);
     assert.match(aboutHtml, /Job Board and Internships/);
-    assert.match(aboutHtml, /Variant[\s\S]*19/);
-    assert.match(aboutHtml, /Ramazan Alzhanov/);
+    assert.match(aboutHtml, /<dt>Variant<\/dt><dd>19<\/dd>/);
     assert.match(aboutHtml, /Student ID<\/dt><dd>254721<\/dd>/);
-    assert.match(aboutHtml, /site-footer[\s\S]*Prepared by:.*Student ID: 254721/);
-    assert.match(aboutHtml, /vacancy listings and applications belong to later assignment layers/i);
-    assert.equal(await readFile(historyFile, 'utf8'), '[]\n');
+    assert.match(aboutHtml, /site-footer[\s\S]*Student ID: 254721/);
+
+    const calculator = await fetch(`${baseUrl}/calculator?grossSalary=100000`);
+    const calculatorHtml = await calculator.text();
+    assert.equal(calculator.status, 200);
+    assert.match(calculatorHtml, /79,?200\.00/);
+    assert.match(calculatorHtml, /name="grossSalary"/);
+    assert.match(calculatorHtml, /Gross monthly salary/);
+
+    const invalidCalculator = await fetch(`${baseUrl}/calculator?grossSalary=-1`);
+    assert.equal(invalidCalculator.status, 400);
+    assert.match(await invalidCalculator.text(), /non-negative amount/);
+
+    const stylesheet = await fetch(`${baseUrl}/css/site.css`);
+    assert.equal(stylesheet.status, 200);
+    assert.match(await stylesheet.text(), /@media \(max-width: 560px\)/);
+    const script = await fetch(`${baseUrl}/js/app.js`);
+    assert.equal(script.status, 200);
+    const scriptText = await script.text();
+    assert.match(scriptText, /amountPattern/);
+    assert.match(scriptText, /validateSalaryRange/);
   });
 });
 
-test('seed data keeps the owner identity separate from the history record schema', async () => {
-  const seed = JSON.parse(await readFile(new URL('../data/seed.json', import.meta.url), 'utf8'));
+test('vacancy list keeps filters, sorts results, and rejects invalid query values', async () => {
+  await withApp(async (baseUrl) => {
+    const filtered = await fetch(
+      `${baseUrl}/vacancies?q=analyst&employment=internship&sort=salaryFrom&order=desc`,
+    );
+    const html = await filtered.text();
+    assert.equal(filtered.status, 200);
+    assert.match(html, /Data Analyst Intern/);
+    assert.match(html, /name="q" type="search" value="analyst"/);
+    assert.match(html, /option value="internship" selected/);
+    assert.match(html, /option value="salaryFrom" selected/);
 
-  assert.deepEqual(seed.owner, {
-    fullName: 'Ramazan Alzhanov',
-    studentId: '254721',
+    const invalid = await fetch(`${baseUrl}/vacancies?sort=createdAt`);
+    assert.equal(invalid.status, 400);
+    assert.match(await invalid.text(), /Choose one of:/);
+
+    const newForm = await fetch(`${baseUrl}/vacancies/new`);
+    const formHtml = await newForm.text();
+    assert.equal(newForm.status, 200);
+    assert.match(formHtml, /name="title" type="text" minlength="2" maxlength="120"/);
+    assert.match(formHtml, /name="remote"/);
+    assert.match(formHtml, /name="deadline" type="date"/);
+    const controlIds = [...formHtml.matchAll(/<(?:input|select)\b[^>]*\bid="([^"]+)"/g)]
+      .map((match) => match[1]);
+    assert.ok(controlIds.length >= 8);
+    for (const id of controlIds) {
+      assert.match(formHtml, new RegExp(`<label for="${id}">`), id);
+    }
+
+    const missing = await fetch(`${baseUrl}/vacancies/missing`);
+    assert.equal(missing.status, 404);
+    assert.match(await missing.text(), /We could not find/);
   });
-  assert.deepEqual(Object.keys(seed.record).sort(), ['createdAt', 'id', 'input', 'result']);
 });
 
-test('POST /calculate returns HTML and persists the exact history record schema', async () => {
-  await withServer(async (baseUrl, historyFile) => {
-    const response = await fetch(`${baseUrl}/calculate`, {
+test('HTML CRUD uses shared validation, service rule, loaded records, and 303 redirects', async () => {
+  await withApp(async (baseUrl, filePath) => {
+    const invalid = await fetch(`${baseUrl}/vacancies`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ grossSalary: '100000' }),
+      body: vacancyForm({ salaryFrom: '700000', salaryTo: '500000' }),
     });
-    const html = await response.text();
-    assert.equal(response.status, 200);
-    assert.match(response.headers.get('content-type'), /text\/html/);
-    assert.match(html, /79200\.00/);
-    assert.match(html, /value="100000"/);
-    assert.match(html, /href="\/">Calculate again/);
-    assert.match(html, /href="#history-title">Last 10 calculations/);
+    const invalidHtml = await invalid.text();
+    assert.equal(invalid.status, 400);
+    assert.match(invalidHtml, /Maximum salary must be greater than or equal/);
+    assert.match(invalidHtml, /value="700000"/);
 
-    const history = JSON.parse(await readFile(historyFile, 'utf8'));
-    assert.equal(history.length, 1);
-    assert.deepEqual(Object.keys(history[0]).sort(), ['createdAt', 'id', 'input', 'result']);
-    assert.deepEqual(history[0].input, { grossSalary: 100000 });
-    assert.equal(history[0].result.standardDeduction, 0);
-    assert.equal(history[0].result.netSalary, 79200);
+    const created = await fetch(`${baseUrl}/vacancies`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: vacancyForm({ title: '<script>alert(1)</script>' }),
+    });
+    assert.equal(created.status, 303);
+    const createdLocation = created.headers.get('location');
+    assert.match(createdLocation, /^\/vacancies\/[0-9a-f-]+\?msg=created$/);
+    const details = await fetch(new URL(createdLocation, baseUrl));
+    const detailsHtml = await details.text();
+    assert.equal(details.status, 200);
+    assert.match(detailsHtml, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+    assert.doesNotMatch(detailsHtml, /<script>alert\(1\)<\/script>/);
+    assert.match(detailsHtml, /data-confirm="Delete this vacancy/);
+
+    const id = createdLocation.split('/')[2].split('?')[0];
+    const edit = await fetch(`${baseUrl}/vacancies/${id}/edit`);
+    const editHtml = await edit.text();
+    assert.equal(edit.status, 200);
+    assert.match(editHtml, /value="&lt;script&gt;alert\(1\)&lt;\/script&gt;"/);
+
+    const invalidUpdate = await fetch(`${baseUrl}/vacancies/${id}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: vacancyForm({ title: 'Updated Role', salaryFrom: '800000', salaryTo: '300000' }),
+    });
+    const invalidUpdateHtml = await invalidUpdate.text();
+    assert.equal(invalidUpdate.status, 400);
+    assert.match(invalidUpdateHtml, /value="Updated Role"/);
+    assert.match(invalidUpdateHtml, /Maximum salary must be greater than or equal/);
+
+    const updated = await fetch(`${baseUrl}/vacancies/${id}`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: vacancyForm({ title: 'Updated Platform Engineer' }),
+    });
+    assert.equal(updated.status, 303);
+    assert.match(updated.headers.get('location'), new RegExp(`^/vacancies/${id}\\?msg=updated$`));
+    const updatedDetails = await fetch(`${baseUrl}${updated.headers.get('location')}`);
+    assert.match(await updatedDetails.text(), /Updated Platform Engineer/);
+
+    const deleted = await fetch(`${baseUrl}/vacancies/${id}/delete`, {
+      method: 'POST',
+      redirect: 'manual',
+    });
+    assert.equal(deleted.status, 303);
+    assert.equal(deleted.headers.get('location'), '/vacancies?msg=deleted');
+    const records = JSON.parse(await readFile(filePath, 'utf8'));
+    assert.equal(records.length, 8);
   });
 });
 
-test('result badge distinguishes income tax charged from no tax at a zero taxable base', async () => {
-  await withServer(async (baseUrl) => {
-    const noTaxResponse = await fetch(`${baseUrl}/calculate`, {
+test('invalid request bodies retain entered values and show all validation errors', async () => {
+  await withApp(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/vacancies`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ grossSalary: '0' }),
-    });
-    const noTaxHtml = await noTaxResponse.text();
-    assert.equal(noTaxResponse.status, 200);
-    assert.match(noTaxHtml, /class="tax-status tax-status--not-charged" role="status">Налог не начислен</);
-
-    const taxedResponse = await fetch(`${baseUrl}/calculate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ grossSalary: '100000' }),
-    });
-    const taxedHtml = await taxedResponse.text();
-    assert.equal(taxedResponse.status, 200);
-    assert.match(taxedHtml, /class="tax-status tax-status--charged" role="status">Налог начислен</);
-  });
-});
-
-test('invalid HTML form input returns all field errors and retains submitted values', async () => {
-  await withServer(async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/calculate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        grossSalary: '-20',
-        standardDeduction: '25.50',
+      body: vacancyForm({
+        title: 'x',
+        company: '',
+        salaryFrom: 'NaN',
         extra: 'unexpected',
       }),
     });
     const html = await response.text();
-
     assert.equal(response.status, 400);
-    assert.match(response.headers.get('content-type'), /text\/html/);
-    assert.match(html, /value="-20"/);
-    assert.match(html, /standardDeduction/);
-    assert.match(html, /extra/);
-    assert.match(html, /Gross monthly salary must be a non-negative amount/);
+    assert.match(html, /title must contain at least 2 characters/);
+    assert.match(html, /company is required/);
+    assert.match(html, /salaryFrom must be a number/);
+    assert.match(html, /Unexpected field/);
+    assert.match(html, /value="x"/);
   });
 });
 
-test('rejects form request bodies larger than 10 KiB with 413', async () => {
-  await withServer(async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/calculate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: `grossSalary=1&padding=${'x'.repeat(10 * 1024)}`,
+test('unknown paths render an HTML 404 and 500 API errors are generic and logged', async () => {
+  const errors = [];
+  await withApp(async (baseUrl) => {
+    const notFound = await fetch(`${baseUrl}/missing-page`);
+    assert.equal(notFound.status, 404);
+    assert.match(await notFound.text(), /404/);
+    assert.match(notFound.headers.get('content-type'), /text\/html/);
+
+    const broken = await fetch(`${baseUrl}/api/vacancies`);
+    assert.equal(broken.status, 500);
+    assert.deepEqual(await broken.json(), {
+      error: 'RequestError',
+      message: 'Internal server error.',
     });
-    assert.equal(response.status, 413);
-    assert.match(response.headers.get('content-type'), /text\/html/);
+  }, {
+    data: '{broken json',
+    errorLogger: (error) => errors.push(error),
   });
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /SyntaxError/);
 });
 
-test('GET /api/calculate returns the documented success shape', async () => {
-  await withServer(async (baseUrl, historyFile) => {
-    const response = await fetch(`${baseUrl}/api/calculate?grossSalary=100000`);
-    const payload = await response.json();
-
-    assert.equal(response.status, 200);
-    assert.deepEqual(Object.keys(payload).sort(), ['calculatedAt', 'input', 'result']);
-    assert.deepEqual(payload.input, { grossSalary: 100000 });
-    assert.equal(payload.result.netSalary, 79200);
-    assert.doesNotThrow(() => new Date(payload.calculatedAt).toISOString());
-
-    const history = JSON.parse(await readFile(historyFile, 'utf8'));
-    assert.deepEqual(Object.keys(history[0]).sort(), ['createdAt', 'id', 'input', 'result']);
-  });
-});
-
-test('concurrent calculations preserve every history entry', async () => {
-  await withServer(async (baseUrl) => {
-    const grossSalaries = Array.from({ length: 18 }, (_, index) => 50000 + index);
-    const responses = await Promise.all(grossSalaries.map((grossSalary) => (
-      fetch(`${baseUrl}/api/calculate?grossSalary=${grossSalary}`)
-    )));
-
-    assert.ok(responses.every((response) => response.status === 200));
-
-    const historyResponse = await fetch(`${baseUrl}/api/history?limit=100`);
-    const history = await historyResponse.json();
-    assert.equal(historyResponse.status, 200);
-    assert.equal(history.length, grossSalaries.length);
-    assert.equal(new Set(history.map((entry) => entry.id)).size, grossSalaries.length);
-    assert.deepEqual(
-      history.map((entry) => entry.input.grossSalary).sort((a, b) => a - b),
-      grossSalaries,
-    );
-  });
-});
-
-test('API calculation returns every validation error in the required error shape', async () => {
-  await withServer(async (baseUrl) => {
-    const response = await fetch(
-      `${baseUrl}/api/calculate?grossSalary=bad&standardDeduction=500&extra=value`,
-    );
-    const payload = await response.json();
-
-    assert.equal(response.status, 400);
-    assert.deepEqual(payload, {
-      error: 'ValidationError',
-      details: {
-        standardDeduction: 'Standard deduction is configured in config.js and must not be submitted.',
-        extra: 'Unexpected field.',
-        grossSalary: 'Gross monthly salary must be a non-negative amount with up to two decimal places.',
-      },
-    });
-  });
-});
-
-test('GET /api/history returns a direct newest-first array and validates its limit', async () => {
-  await withServer(async (baseUrl) => {
-    for (const grossSalary of ['100', '200', '300']) {
-      await fetch(`${baseUrl}/api/calculate?grossSalary=${grossSalary}`);
-    }
-
-    const limited = await fetch(`${baseUrl}/api/history?limit=1`);
-    const limitedHistory = await limited.json();
-    assert.equal(limited.status, 200);
-    assert.ok(Array.isArray(limitedHistory));
-    assert.equal(limitedHistory[0].input.grossSalary, 300);
-
-    const defaultLimit = await fetch(`${baseUrl}/api/history`);
-    assert.equal((await defaultLimit.json()).length, 3);
-
-    const invalid = await fetch(`${baseUrl}/api/history?limit=101`);
-    assert.equal(invalid.status, 400);
-    assert.deepEqual(await invalid.json(), {
-      error: 'ValidationError',
-      details: { limit: 'History limit must be an integer from 1 to 100.' },
-    });
-  });
-});
-
-test('HTML shows the newest 10 calculations while API history defaults to 20', async () => {
-  await withServer(async (baseUrl) => {
-    for (let grossSalary = 100; grossSalary < 125; grossSalary += 1) {
-      const response = await fetch(`${baseUrl}/api/calculate?grossSalary=${grossSalary}`);
-      assert.equal(response.status, 200);
-    }
-
-    const html = await (await fetch(baseUrl)).text();
-    assert.equal((html.match(/class="history-item"/g) ?? []).length, 10);
-    assert.ok(html.indexOf('Gross 124.00') < html.indexOf('Gross 123.00'));
-    assert.match(html, /Gross 115\.00/);
-    assert.doesNotMatch(html, /Gross 114\.00/);
-
-    const history = await fetch(`${baseUrl}/api/history`);
-    assert.equal(history.status, 200);
-    assert.equal((await history.json()).length, 20);
-  });
-});
-
-test('DELETE /api/history clears history and returns empty 204', async () => {
-  await withServer(async (baseUrl) => {
-    await fetch(`${baseUrl}/api/calculate?grossSalary=100`);
-    const response = await fetch(`${baseUrl}/api/history`, { method: 'DELETE' });
-    assert.equal(response.status, 204);
-    assert.equal(await response.text(), '');
-
-    const history = await fetch(`${baseUrl}/api/history`);
-    assert.deepEqual(await history.json(), []);
-  });
-});
-
-test('unknown paths use HTML or JSON 404 and known wrong methods return 405 with Allow', async () => {
-  await withServer(async (baseUrl) => {
-    const htmlMissing = await fetch(`${baseUrl}/not-found`);
-    const htmlMissingBody = await htmlMissing.text();
-    assert.equal(htmlMissing.status, 404);
-    assert.match(htmlMissing.headers.get('content-type'), /text\/html/);
-    assert.match(htmlMissingBody, /Job Offer Salary Calculator/);
-    assert.match(htmlMissingBody, /Prepared by:.*Ramazan Alzhanov.*Student ID: 254721/);
-
-    const apiMissing = await fetch(`${baseUrl}/api/not-found`);
-    assert.equal(apiMissing.status, 404);
-    assert.match(apiMissing.headers.get('content-type'), /application\/json/);
-
-    const wrongHtmlMethod = await fetch(`${baseUrl}/calculate`);
-    assert.equal(wrongHtmlMethod.status, 405);
-    assert.equal(wrongHtmlMethod.headers.get('allow'), 'POST');
-
-    const wrongApiMethod = await fetch(`${baseUrl}/api/history`, { method: 'POST' });
-    assert.equal(wrongApiMethod.status, 405);
-    assert.equal(wrongApiMethod.headers.get('allow'), 'GET, DELETE');
-  });
-});
-
-test('corrupt history returns a generic 500 response', async () => {
-  await withServer(async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/api/history`);
-    assert.equal(response.status, 500);
-    assert.deepEqual(await response.json(), { error: 'Internal server error.' });
-  }, { initialHistory: '{invalid json' });
-});
-
-test('malformed // request target returns 400 and the server handles the next request', async () => {
-  const logLines = [];
-  await withServer(async (baseUrl) => {
-    const port = Number(new URL(baseUrl).port);
-    const rawResponse = await sendRawRequest(
-      port,
-      'GET // HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n',
-    );
-
-    assert.match(rawResponse, /^HTTP\/1\.1 400 /);
-    assert.match(rawResponse, /Content-Type: text\/html; charset=utf-8/i);
-    assert.match(rawResponse, /Invalid request target\./);
-
-    const nextResponse = await fetch(baseUrl);
-    assert.equal(nextResponse.status, 200);
-    assert.match(nextResponse.headers.get('content-type'), /text\/html/);
-  }, { logger: (line) => logLines.push(line) });
-  assert.equal(logLines.length, 2);
-  assert.match(logLines[0], /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z GET <invalid-request-target> 400 \d+(?:\.\d{1,2})?ms$/);
-  assert.match(logLines[1], /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z GET \/ 200 \d+(?:\.\d{1,2})?ms$/);
-});
-
-test('logs each completed request as one plain-text line', async () => {
-  const logLines = [];
-  await withServer(async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/calculate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ grossSalary: '100000' }),
-    });
+test('request logger records method, URL, final status, and elapsed time', async () => {
+  const lines = [];
+  await withApp(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/about`);
     await response.text();
     assert.equal(response.status, 200);
-  }, { logger: (line) => logLines.push(line) });
+  }, { logger: (line) => lines.push(line) });
 
-  assert.equal(logLines.length, 1);
+  assert.equal(lines.length, 1);
   assert.match(
-    logLines[0],
-    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z POST \/calculate 200 \d+(?:\.\d{1,2})?ms$/,
+    lines[0],
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z GET \/about 200 \d+(?:\.\d{1,2})?ms$/,
   );
 });

@@ -89,7 +89,7 @@ test('service enforces the salary range rule and preserves creation metadata on 
   await assert.rejects(
     service.create({ salaryFrom: 500000, salaryTo: 400000 }),
     (error) => error instanceof DomainValidationError
-      && error.details.salaryTo === 'Must be greater than or equal to the minimum salary.',
+      && error.details.salaryTo === 'Maximum salary must be greater than or equal to minimum salary.',
   );
 
   const updated = await service.update('early', {
