@@ -109,9 +109,15 @@ See [AI_USAGE.md](AI_USAGE.md) for the disclosure of AI assistance.
 -------------------------------------------------------------------------------------------------------------------------
 
 
-# Worklane — Assignment 3, Variant 19
+# Worklane — Job Board and Internships (`wt2-19-alzhanov-ramazan`)
 
-Worklane is a server-rendered job board for **Job Board and Internships**. It supports vacancy CRUD, keyword search, employment filtering and sorting, alongside the A1 net-salary calculator.
+Full-stack Node.js web application and JSON REST API for **Variant 19: Job Board and Internships** (including the A1 **Job Offer and Net Salary Calculator**), built for the Web Technologies (Back-end) course at Astana IT University.
+
+- **Author:** Ramazan Alzhanov
+- **Student ID:** 254721
+- **Variant:** 19
+- **Branch (Assignment 3):** `a3`
+
 
 ## Database Design (A3 — R1)
 
@@ -229,3 +235,225 @@ erDiagram
 - `vacancy_skills.vacancy_id`, `vacancy_skills.skill_id`: **`ON DELETE CASCADE`** — removes junction tag rows automatically if a skill or an unapplied vacancy is deleted.
 - `application_status_history.application_id → applications.id`: **`ON DELETE CASCADE`** — history rows belong strictly to their parent application.
 
+## Tech Stack
+
+- **Runtime & Framework:** Node.js, Express 5.3.0 (ES modules), EJS server-side rendering
+- **Database:** PostgreSQL 16 (`postgres:16-alpine` in Docker container `wt2_jobs_db`) via `pg.Pool`
+- **External API:** ExchangeRate-API (`open.er-api.com`) using global `fetch`, `AbortSignal.timeout`, and an in-memory `Map` cache (10-minute TTL)
+- **Testing:** Built-in `node:test` runner and Postman collection with automated assertions
+
+## Environment Variables
+
+Copy `.env.example` to `.env` before starting Docker or the Node.js server. Never commit `.env` to Git.
+
+| Variable | Example Value | Purpose |
+| --- | --- | --- |
+| `PORT` | `3000` | HTTP port for the Express server |
+| `POSTGRES_USER` | `postgres` | PostgreSQL user passed to `compose.yaml` |
+| `POSTGRES_PASSWORD` | `change_me` | PostgreSQL password passed to `compose.yaml` |
+| `POSTGRES_DB` | `wt2_jobs` | Database name passed to `compose.yaml` |
+| `DATABASE_URL` | `postgresql://postgres:change_me@localhost:5433/wt2_jobs` | Connection string used by `db/pool.js` (`localhost:5433` maps to container port `5432`) |
+| `FX_API_BASE_URL` | `https://open.er-api.com/v6/latest` | Base URL for the R8 external exchange-rate API |
+| `FX_API_TIMEOUT_MS` | `5000` | Request timeout in milliseconds for `AbortSignal.timeout` |
+| `FX_CACHE_TTL_MS` | `600000` | Cache TTL in milliseconds (10 minutes) for the in-memory `Map` |
+
+> Replace `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, and the credentials in `DATABASE_URL` with the exact values configured in your local `.env`.
+
+## Getting Started
+
+### 1. Start PostgreSQL in Docker
+
+Make sure Docker Desktop is running, then start the PostgreSQL container from the project root:
+
+```powershell
+docker compose up -d
+docker ps
+```
+
+The container is named `wt2_jobs_db` and exposes PostgreSQL on `localhost:5433` (`5433:5432` in `compose.yaml`) to avoid conflicts with a local PostgreSQL installation on port `5432`.
+
+To stop the database container:
+
+```powershell
+docker compose down
+```
+
+### 2. Install Dependencies and Run the Server
+
+```powershell
+npm install
+npm start
+```
+
+The app starts at `http://localhost:3000`. Pressing `Ctrl+C` triggers graceful shutdown and closes the shared PostgreSQL pool (`PostgreSQL pool closed.`).
+
+## Web Pages (SSR)
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/` | Home page |
+| `GET` | `/about` | Project & student details (Variant 19, Student ID 254721) |
+| `GET` | `/calculator` | Net salary calculator (A1) |
+| `GET` | `/vacancies` | Vacancy list with search (`q`), filter (`employment`), `sort`, and `order` |
+| `GET` | `/vacancies/new` | Create vacancy form |
+| `POST` | `/vacancies` | Create vacancy (`303` redirect) |
+| `GET` | `/vacancies/:id` | Vacancy details page |
+| `GET` | `/vacancies/:id/edit` | Edit vacancy form |
+| `POST` | `/vacancies/:id` | Update vacancy (`303` redirect) |
+| `POST` | `/vacancies/:id/delete` | Delete vacancy (`303` redirect) |
+
+## REST API Endpoints (R5–R8 & A1)
+
+All API endpoints are mounted under `/api` and return JSON (except `204 No Content` deletes). Database errors are mapped to HTTP status codes in `lib/errors.js` (`23505` / referenced `23503` → `409 Conflict`, `22P02` / `23514` / `23502` / `22001` / `22003` / `22007` → `400 Bad Request`).
+
+### Vacancies & Vacancy Skills (R5)
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/vacancies` | List vacancies (`?q=`, `?employment=full-time\|part-time\|internship`, `?sort=`, `?order=asc\|desc`) |
+| `POST` | `/api/vacancies` | Create vacancy (`201`). Accepts `companyId` or `company` name |
+| `GET` | `/api/vacancies/:id` | Get vacancy (`200`). Supports `?include=external` (R8) for server-side currency conversion |
+| `PUT` | `/api/vacancies/:id` | Update vacancy (`200`) |
+| `DELETE` | `/api/vacancies/:id` | Delete vacancy (`204`, or `409` if referenced by applications) |
+| `GET` | `/api/vacancies/:id/skills` | List skills attached to a vacancy |
+| `POST` | `/api/vacancies/:id/skills` | Attach a skill (`{ "skillId": "...", "isRequired": true }`, `201`) |
+| `DELETE` | `/api/vacancies/:id/skills/:skillId` | Detach a skill (`204`) |
+
+### Companies & Skills (R5)
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/companies` | List companies with `vacanciesCount` (`?q=`, `?city=`) |
+| `POST` | `/api/companies` | Create company (`201`) |
+| `GET` | `/api/companies/:id` | Get company by ID |
+| `PUT` | `/api/companies/:id` | Update company |
+| `DELETE` | `/api/companies/:id` | Delete company (`204`, or `409` if referenced by vacancies) |
+| `GET` | `/api/skills` | List skills catalog (`?category=`) |
+| `POST` | `/api/skills` | Create skill (`201`) |
+| `DELETE` | `/api/skills/:id` | Delete skill (`204`) |
+
+### Applications & Transactional Workflow (R6)
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/vacancies/:id/applications` | List applications for a vacancy |
+| `POST` | `/api/vacancies/:id/applications` | Submit application in a single transaction (`201`, `SELECT ... FOR UPDATE`, checks `status = 'open'` and `max_applications`, increments `applications_count`, inserts initial `application_status_history` row) |
+| `GET` | `/api/applications` | List all applications (`?vacancyId=`, `?status=`, `?email=`) |
+| `GET` | `/api/applications/:id` | Get application with full `history` array |
+| `PATCH` | `/api/applications/:id/status` | Transition status atomically (`FOR UPDATE`, appends history row, rejects invalid transitions with `409`) |
+| `DELETE` | `/api/applications/:id` | Delete application and decrement `applications_count` atomically (`204`) |
+
+Allowed status transitions:
+- `submitted` → `screening`, `interview`, `rejected`, `withdrawn`
+- `screening` → `interview`, `offer`, `rejected`, `withdrawn`
+- `interview` → `offer`, `hired`, `rejected`, `withdrawn`
+- `offer` → `hired`, `rejected`, `withdrawn`
+- `hired`, `rejected`, `withdrawn` → terminal states
+
+### Analytical Report (R7)
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/reports/summary` | Aggregated `JOIN` / `GROUP BY` report: `overview`, `byCompany`, `applicationsByStatus`, `topSkills`, and `byCity` |
+
+### External Exchange-Rate API (R8)
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/external/rates?from=EUR&to=KZT&amount=3200` | Converts amount on the server using `open.er-api.com`, returns ≤ 10 fields including `rate`, `convertedAmount`, `cached`, and `elapsedMs` |
+| `GET` | `/api/vacancies/:id?include=external` | Enriches a vacancy response with `external` server-converted salary range (`EUR`/`USD` → `KZT`, `KZT` → `USD`) |
+
+Error mapping for R8:
+- Invalid user input (`from`, `to`, `amount`, or `include`) → `400 Bad Request` before calling the external API
+- Unsupported currency / upstream `404` → `404 Not Found`
+- Upstream `5xx`, unreachable host, or invalid JSON → `502 Bad Gateway`
+- Timeout (`AbortSignal.timeout`) → `504 Gateway Timeout`
+
+Caching: successful responses are cached in memory (`Map`) keyed by base currency for `FX_CACHE_TTL_MS` (default 10 minutes). Server logs print `[fx-cache] MISS <CURRENCY>` on the first request and `[fx-cache] HIT <CURRENCY>` on cached hits.
+
+### Calculator (A1 Compatibility)
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/calculate?grossSalary=100000` | Calculates net salary and deductions (preserves A1 output and error shapes) |
+
+## Postman Collection (R9)
+
+Files are located in `postman/`:
+
+- **Collection:** `postman/variant-19.postman_collection.json`
+- **Environment:** `postman/local.postman_environment.json` (sets `baseUrl` = `http://localhost:3000`)
+
+How to run:
+1. Open Postman → **Import** and import both files from `postman/`.
+2. Select the environment **WT2 Variant 19 - Local** in the top-right selector.
+3. Run folders **`1. CRUD & Domain Endpoints`**, **`2. Negative Tests (R9)`**, and **`3. Cleanup (204)`** in order via Collection Runner. Created IDs are chained via collection variables (`createdCompanyId`, `createdSkillId`, `createdVacancyId`, `createdApplicationId`).
+4. To test folder **`4. External Gateway Failure`** (`502`/`504`), temporarily set `FX_API_BASE_URL=http://127.0.0.1:59999/invalid` in `.env`, restart the server, run the request, and restore `FX_API_BASE_URL=https://open.er-api.com/v6/latest`.
+
+## Automated Tests
+
+```powershell
+npm test
+```
+
+Runs `node --test` (**36/36 tests passing**), covering:
+- A1 calculator and HTTP utilities (`tests/calculator.test.js`, `tests/http-utils.test.js`, `tests/validate.middleware.test.js`)
+- Vacancy service rules (`tests/items.service.test.js`)
+- API and SSR routes with an in-memory repository (`tests/api.routes.test.js`, `tests/server.test.js`)
+- PostgreSQL repository parameterized queries, `FOR UPDATE`, rollback, and `client.release()` via a fake pool (`tests/items.repository.test.js`)
+- Exchange-rate client caching and `400` / `404` / `502` / `504` mapping (`tests/exchange-rate.client.test.js`)
+
+## Project Structure
+
+```text
+wt2-19-alzhanov-ramazan/
+├── app.js
+├── compose.yaml
+├── config.js
+├── server.js
+├── .env.example
+├── controllers/
+│   ├── calculator.controller.js
+│   ├── items.controller.js
+│   ├── jobboard.controller.js
+│   └── pages.controller.js
+├── db/
+│   ├── pool.js
+│   └── seed.sql
+├── lib/
+│   └── errors.js
+├── middlewares/
+│   ├── error-handler.js
+│   ├── load-item.js
+│   └── validate.js
+├── models/
+│   ├── applications.repository.js
+│   ├── companies.repository.js
+│   ├── items.repository.js
+│   ├── reports.repository.js
+│   └── skills.repository.js
+├── postman/
+│   ├── local.postman_environment.json
+│   └── variant-19.postman_collection.json
+├── routes/
+│   ├── api.routes.js
+│   ├── calculator.routes.js
+│   ├── items.routes.js
+│   └── pages.routes.js
+├── services/
+│   ├── exchange-rate.client.js
+│   ├── items.service.js
+│   └── jobboard.service.js
+├── tests/
+│   ├── api.routes.test.js
+│   ├── calculator.test.js
+│   ├── exchange-rate.client.test.js
+│   ├── http-utils.test.js
+│   ├── items.repository.test.js
+│   ├── items.service.test.js
+│   ├── server.test.js
+│   └── validate.middleware.test.js
+├── views/
+├── AI_USAGE.md
+└── README.md
+```
