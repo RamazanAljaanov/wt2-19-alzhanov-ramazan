@@ -1,3 +1,5 @@
+import { mapDbError } from '../lib/errors.js';
+
 function requestFormat(req) {
   return req.path === '/api' || req.path.startsWith('/api/');
 }
@@ -19,20 +21,26 @@ export function createErrorHandler(logError = (error) => console.error(error)) {
       return;
     }
 
-    const candidateStatus = err.statusCode ?? err.status
-      ?? (['DomainValidationError', 'ValidationError'].includes(err.name) ? 400 : undefined);
+    const activeError = mapDbError(err) ?? err;
+
+    const candidateStatus = activeError.statusCode ?? activeError.status
+      ?? (['DomainValidationError', 'ValidationError'].includes(activeError.name) ? 400 : undefined);
     const statusCode = [400, 404, 409, 413, 415].includes(candidateStatus)
       ? candidateStatus
       : 500;
-    const message = statusCode >= 500 ? 'Internal server error.' : err.message;
+    const message = statusCode >= 500 ? 'Internal server error.' : activeError.message;
     if (statusCode >= 500) logError(err.stack ?? err);
 
     if (requestFormat(req)) {
-      const error = err.name === 'NotFoundError' ? 'NotFound' : 'RequestError';
+      const error = activeError.name === 'NotFoundError'
+        ? 'NotFound'
+        : activeError.name === 'ConflictError'
+          ? 'Conflict'
+          : 'RequestError';
       res.status(statusCode).json({
         error,
         message,
-        ...(err.details ? { details: err.details } : {}),
+        ...(activeError.details ? { details: activeError.details } : {}),
       });
       return;
     }
@@ -44,8 +52,8 @@ export function createErrorHandler(logError = (error) => console.error(error)) {
         item: req.item ?? null,
         values: { ...req.body, ...(req.validatedData ?? {}) },
         errors: statusCode === 409
-          ? { ...(err.details ?? {}), form: message }
-          : err.details ?? { form: message },
+          ? { ...(activeError.details ?? {}), form: message }
+          : activeError.details ?? { form: message },
         action: req.path,
         minimumDeadline: minimumDeadline(),
       });
@@ -55,7 +63,7 @@ export function createErrorHandler(logError = (error) => console.error(error)) {
     res.status(statusCode).render('error', {
       statusCode,
       message,
-      details: err.details ?? {},
+      details: activeError.details ?? {},
     });
   };
 }
