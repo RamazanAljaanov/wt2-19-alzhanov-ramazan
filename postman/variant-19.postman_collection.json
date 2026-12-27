@@ -1,0 +1,838 @@
+{
+  "info": {
+    "name": "WT2 Variant 19 - Job Board API (A3)",
+    "description": "R5-R8 API tests with negative cases and variable chaining for Variant 19.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "createdCompanyId", "value": "" },
+    { "key": "createdSkillId", "value": "" },
+    { "key": "createdVacancyId", "value": "" },
+    { "key": "createdApplicationId", "value": "" },
+    { "key": "candidateEmail", "value": "qa.candidate@example.kz" }
+  ],
+  "item": [
+    {
+      "name": "1. CRUD & Domain Endpoints",
+      "item": [
+        {
+          "name": "List Companies",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('returns array of companies', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.be.an('array');",
+                  "  pm.expect(data.length).to.be.above(0);",
+                  "  pm.expect(data[0]).to.have.all.keys('id','name','slug','industry','companySize','city','countryCode','website','contactEmail','description','logoUrl','isVerified','vacanciesCount','createdAt','updatedAt');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/companies"
+          }
+        },
+        {
+          "name": "Create Company (save id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('returns created company and saves id', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.vacanciesCount).to.eql(0);",
+                  "  pm.collectionVariables.set('createdCompanyId', data.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman QA Studio {{$timestamp}}\",\n  \"industry\": \"IT & Software\",\n  \"companySize\": \"11-50\",\n  \"city\": \"Astana\",\n  \"countryCode\": \"KZ\",\n  \"website\": \"https://example.kz\",\n  \"contactEmail\": \"hr@example.kz\",\n  \"isVerified\": true\n}"
+            },
+            "url": "{{baseUrl}}/api/companies"
+          }
+        },
+        {
+          "name": "Get Created Company",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('matches saved company id', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.id).to.eql(pm.collectionVariables.get('createdCompanyId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/companies/{{createdCompanyId}}"
+          }
+        },
+        {
+          "name": "Update Created Company",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('city updated to Almaty', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.city).to.eql('Almaty');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman QA Studio Updated {{$timestamp}}\",\n  \"industry\": \"IT & Software\",\n  \"companySize\": \"51-200\",\n  \"city\": \"Almaty\",\n  \"countryCode\": \"KZ\",\n  \"website\": \"https://example.kz\",\n  \"contactEmail\": \"hr@example.kz\",\n  \"isVerified\": true\n}"
+            },
+            "url": "{{baseUrl}}/api/companies/{{createdCompanyId}}"
+          }
+        },
+        {
+          "name": "List Skills",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('returns skills array', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.be.an('array');",
+                  "  if (data.length > 0) pm.expect(data[0]).to.include.keys('id','name','category');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/skills"
+          }
+        },
+        {
+          "name": "Create Skill (save id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('returns created skill and saves id', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.include.keys('id','name','category');",
+                  "  pm.collectionVariables.set('createdSkillId', String(data.id));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"PMTestSkill{{$timestamp}}\",\n  \"category\": \"devops\"\n}"
+            },
+            "url": "{{baseUrl}}/api/skills"
+          }
+        },
+        {
+          "name": "List Vacancies",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('returns vacancies array', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.be.an('array');",
+                  "  pm.expect(data.length).to.be.above(0);",
+                  "  pm.expect(data[0]).to.include.keys('id','title','company','salaryFrom','salaryTo','currency');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/vacancies"
+          }
+        },
+        {
+          "name": "Create Vacancy (save id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('returns created vacancy and saves id', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.currency).to.eql('EUR');",
+                  "  pm.collectionVariables.set('createdVacancyId', data.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"QA Automation Engineer\",\n  \"companyId\": \"{{createdCompanyId}}\",\n  \"city\": \"Berlin\",\n  \"countryCode\": \"DE\",\n  \"employment\": \"full-time\",\n  \"workFormat\": \"remote\",\n  \"salaryFrom\": 3000,\n  \"salaryTo\": 4500,\n  \"currency\": \"EUR\",\n  \"remote\": true,\n  \"deadline\": \"2027-06-30\"\n}"
+            },
+            "url": "{{baseUrl}}/api/vacancies"
+          }
+        },
+        {
+          "name": "Get Created Vacancy",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('matches saved vacancy id', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.id).to.eql(pm.collectionVariables.get('createdVacancyId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/vacancies/{{createdVacancyId}}"
+          }
+        },
+        {
+          "name": "Get Vacancy with External Rates (R8)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('includes <= 10 external fields with server conversion', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.external).to.be.an('object');",
+                  "  pm.expect(Object.keys(data.external).length).to.be.at.most(10);",
+                  "  pm.expect(data.external.targetCurrency).to.eql('KZT');",
+                  "  pm.expect(data.external.salaryToConverted).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/vacancies/{{createdVacancyId}}?include=external"
+          }
+        },
+        {
+          "name": "Update Created Vacancy",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('title and salary updated', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.title).to.eql('Senior QA Automation Engineer');",
+                  "  pm.expect(data.salaryTo).to.eql(5000);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Senior QA Automation Engineer\",\n  \"companyId\": \"{{createdCompanyId}}\",\n  \"city\": \"Berlin\",\n  \"countryCode\": \"DE\",\n  \"employment\": \"full-time\",\n  \"workFormat\": \"remote\",\n  \"salaryFrom\": 3500,\n  \"salaryTo\": 5000,\n  \"currency\": \"EUR\",\n  \"remote\": true,\n  \"deadline\": \"2027-07-31\"\n}"
+            },
+            "url": "{{baseUrl}}/api/vacancies/{{createdVacancyId}}"
+          }
+        },
+        {
+          "name": "Attach Skill to Vacancy",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('returns link object', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.vacancyId).to.eql(pm.collectionVariables.get('createdVacancyId'));",
+                  "  pm.expect(data.isRequired).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skillId\": \"{{createdSkillId}}\",\n  \"isRequired\": true\n}"
+            },
+            "url": "{{baseUrl}}/api/vacancies/{{createdVacancyId}}/skills"
+          }
+        },
+        {
+          "name": "List Vacancy Skills",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('contains attached skill', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.be.an('array');",
+                  "  pm.expect(data.length).to.be.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/vacancies/{{createdVacancyId}}/skills"
+          }
+        },
+        {
+          "name": "Apply to Vacancy (R6 transaction, save id)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('candidateEmail', 'qa.' + Date.now() + '@example.kz');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('creates submitted application with history', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.status).to.eql('submitted');",
+                  "  pm.expect(data.history).to.be.an('array').with.lengthOf(1);",
+                  "  pm.collectionVariables.set('createdApplicationId', data.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"candidateName\": \"Postman Candidate\",\n  \"candidateEmail\": \"{{candidateEmail}}\",\n  \"expectedSalary\": 4000\n}"
+            },
+            "url": "{{baseUrl}}/api/vacancies/{{createdVacancyId}}/applications"
+          }
+        },
+        {
+          "name": "List Vacancy Applications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('contains created application', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.be.an('array');",
+                  "  pm.expect(data.some(a => a.id === pm.collectionVariables.get('createdApplicationId'))).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/vacancies/{{createdVacancyId}}/applications"
+          }
+        },
+        {
+          "name": "List All Applications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('returns array', function () {",
+                  "  pm.expect(pm.response.json()).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/applications"
+          }
+        },
+        {
+          "name": "Get Created Application with History",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('has history array', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.id).to.eql(pm.collectionVariables.get('createdApplicationId'));",
+                  "  pm.expect(data.history).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/applications/{{createdApplicationId}}"
+          }
+        },
+        {
+          "name": "Patch Application Status (submitted -> screening)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('status updated and history appended', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.status).to.eql('screening');",
+                  "  pm.expect(data.history).to.be.an('array').with.lengthOf(2);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"screening\",\n  \"comment\": \"Passed CV screening\"\n}"
+            },
+            "url": "{{baseUrl}}/api/applications/{{createdApplicationId}}/status"
+          }
+        },
+        {
+          "name": "Get Summary Report (R7)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('contains analytical report sections', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.have.all.keys('overview','byCompany','applicationsByStatus','topSkills','byCity');",
+                  "  pm.expect(data.overview.totalVacancies).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/reports/summary"
+          }
+        },
+        {
+          "name": "Convert Currency Rate (R8)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('returns <= 10 fields and convertedAmount', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(Object.keys(data).length).to.be.at.most(10);",
+                  "  pm.expect(data.from).to.eql('EUR');",
+                  "  pm.expect(data.to).to.eql('KZT');",
+                  "  pm.expect(data.convertedAmount).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/external/rates?from=EUR&to=KZT&amount=3200"
+          }
+        },
+        {
+          "name": "Calculate Net Salary (A1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('returns netSalary calculation', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.input.grossSalary).to.eql(100000);",
+                  "  pm.expect(data.result.netSalary).to.eql(79200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/calculate?grossSalary=100000"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Negative Tests (R9)",
+      "item": [
+        {
+          "name": "400 Validation Error (invalid vacancy)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('returns validation details', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.error).to.eql('RequestError');",
+                  "  pm.expect(data.details).to.be.an('object');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"x\",\n  \"salaryFrom\": -100\n}"
+            },
+            "url": "{{baseUrl}}/api/vacancies"
+          }
+        },
+        {
+          "name": "400 Bad UUID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('returns RequestError shape', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.error).to.eql('RequestError');",
+                  "  pm.expect(data.message).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/vacancies/not-a-valid-uuid"
+          }
+        },
+        {
+          "name": "404 Not Found",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                  "pm.test('returns NotFound shape', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.error).to.eql('NotFound');",
+                  "  pm.expect(data.message).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/vacancies/00000000-0000-4000-8000-000000000999"
+          }
+        },
+        {
+          "name": "409 Duplicate Application",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 409', function () { pm.response.to.have.status(409); });",
+                  "pm.test('returns Conflict shape', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.error).to.eql('Conflict');",
+                  "  pm.expect(data.message).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"candidateName\": \"Postman Candidate\",\n  \"candidateEmail\": \"{{candidateEmail}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/vacancies/{{createdVacancyId}}/applications"
+          }
+        },
+        {
+          "name": "409 Delete Referenced Vacancy",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 409', function () { pm.response.to.have.status(409); });",
+                  "pm.test('returns Conflict shape', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.error).to.eql('Conflict');",
+                  "  pm.expect(data.message).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/vacancies/{{createdVacancyId}}"
+          }
+        },
+        {
+          "name": "400 External Invalid Currency",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('rejects bad currency before API call', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.error).to.eql('RequestError');",
+                  "  pm.expect(data.details).to.be.an('object');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/external/rates?from=123&to=KZT&amount=-1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Cleanup (204)",
+      "item": [
+        {
+          "name": "Detach Skill from Vacancy",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 204', function () { pm.response.to.have.status(204); });",
+                  "pm.test('response body is empty', function () { pm.expect(pm.response.text()).to.eql(''); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/vacancies/{{createdVacancyId}}/skills/{{createdSkillId}}"
+          }
+        },
+        {
+          "name": "Delete Created Application",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 204', function () { pm.response.to.have.status(204); });",
+                  "pm.test('response body is empty', function () { pm.expect(pm.response.text()).to.eql(''); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/applications/{{createdApplicationId}}"
+          }
+        },
+        {
+          "name": "Delete Created Vacancy",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 204', function () { pm.response.to.have.status(204); });",
+                  "pm.test('response body is empty', function () { pm.expect(pm.response.text()).to.eql(''); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/vacancies/{{createdVacancyId}}"
+          }
+        },
+        {
+          "name": "Delete Created Company",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 204', function () { pm.response.to.have.status(204); });",
+                  "pm.test('response body is empty', function () { pm.expect(pm.response.text()).to.eql(''); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/companies/{{createdCompanyId}}"
+          }
+        },
+        {
+          "name": "Delete Created Skill",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 204', function () { pm.response.to.have.status(204); });",
+                  "pm.test('response body is empty', function () { pm.expect(pm.response.text()).to.eql(''); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/skills/{{createdSkillId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. External Gateway Failure (run with wrong FX_API_BASE_URL in .env)",
+      "item": [
+        {
+          "name": "502/504 External API Down or Wrong Base URL",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 502 or 504', function () { pm.expect([502, 504]).to.include(pm.response.code); });",
+                  "pm.test('returns gateway error shape', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(['BadGateway', 'GatewayTimeout']).to.include(data.error);",
+                  "  pm.expect(data.message).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/external/rates?from=USD&to=KZT&amount=100"
+          }
+        }
+      ]
+    }
+  ]
+}
