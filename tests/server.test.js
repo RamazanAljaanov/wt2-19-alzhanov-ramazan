@@ -1,22 +1,50 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFile } from 'node:fs/promises';
 import { createApp } from '../app.js';
-import { createItemsRepository } from '../models/items.repository.js';
+
+function createMemoryRepository(seedItems = []) {
+  const records = seedItems.map((item) => ({ ...item }));
+  return {
+    async list() {
+      return records.map((item) => ({ ...item }));
+    },
+    async findById(id) {
+      const found = records.find((item) => item.id === id);
+      return found ? { ...found } : null;
+    },
+    async insert(item) {
+      const copy = { ...item };
+      records.push(copy);
+      return { ...copy };
+    },
+    async replace(id, item) {
+      const index = records.findIndex((record) => record.id === id);
+      if (index === -1) return null;
+      const copy = { ...item };
+      records[index] = copy;
+      return { ...copy };
+    },
+    async remove(id) {
+      const index = records.findIndex((record) => record.id === id);
+      if (index === -1) return false;
+      records.splice(index, 1);
+      return true;
+    },
+  };
+}
 
 async function withApp(run, {
-  data,
+  repository,
   logger = () => {},
   errorLogger = () => {},
 } = {}) {
-  const directory = await mkdtemp(join(tmpdir(), 'worklane-app-'));
-  const filePath = join(directory, 'vacancies.json');
-  const initialData = data ?? await readFile(new URL('./fixtures/vacancies.json', import.meta.url), 'utf8');
-  await writeFile(filePath, initialData, 'utf8');
+  const seed = JSON.parse(
+    await readFile(new URL('./fixtures/vacancies.json', import.meta.url), 'utf8'),
+  );
+  const repo = repository ?? createMemoryRepository(seed);
   const app = createApp({
-    repository: createItemsRepository(filePath),
+    repository: repo,
     logger,
     errorLogger,
   });
@@ -28,12 +56,11 @@ async function withApp(run, {
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
 
   try {
-    await run(baseUrl, filePath);
+    await run(baseUrl, repo);
   } finally {
     await new Promise((resolve, reject) => {
       server.close((error) => (error ? reject(error) : resolve()));
     });
-    await rm(directory, { recursive: true, force: true });
   }
 }
 
@@ -132,7 +159,7 @@ test('vacancy list keeps filters, sorts results, and rejects invalid query value
 });
 
 test('HTML CRUD uses shared validation, service rule, loaded records, and 303 redirects', async () => {
-  await withApp(async (baseUrl, filePath) => {
+  await withApp(async (baseUrl, repository) => {
     const invalid = await fetch(`${baseUrl}/vacancies`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -198,7 +225,7 @@ test('HTML CRUD uses shared validation, service rule, loaded records, and 303 re
     const deletedHtml = await deletedDestination.text();
     assert.equal(deletedDestination.status, 200);
     assert.match(deletedHtml, /Vacancy deleted successfully\./);
-    const records = JSON.parse(await readFile(filePath, 'utf8'));
+    const records = await repository.list();
     assert.equal(records.length, 8);
   });
 });
@@ -240,11 +267,27 @@ test('unknown paths render an HTML 404 and 500 API errors are generic and logged
       message: 'Internal server error.',
     });
   }, {
-    data: '{broken json',
+    repository: {
+      async list() {
+        throw new Error('Database connection lost');
+      },
+      async findById() {
+        return null;
+      },
+      async insert() {
+        throw new Error('Database connection lost');
+      },
+      async replace() {
+        throw new Error('Database connection lost');
+      },
+      async remove() {
+        throw new Error('Database connection lost');
+      },
+    },
     errorLogger: (error) => errors.push(error),
   });
   assert.equal(errors.length, 1);
-  assert.match(errors[0], /SyntaxError/);
+  assert.match(errors[0], /Database connection lost/);
 });
 
 test('request logger records method, URL, final status, and elapsed time', async () => {

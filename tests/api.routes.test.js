@@ -1,18 +1,45 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFile } from 'node:fs/promises';
 import { createApp } from '../app.js';
-import { createItemsRepository } from '../models/items.repository.js';
+
+function createMemoryRepository(seedItems = []) {
+  const records = seedItems.map((item) => ({ ...item }));
+  return {
+    async list() {
+      return records.map((item) => ({ ...item }));
+    },
+    async findById(id) {
+      const found = records.find((item) => item.id === id);
+      return found ? { ...found } : null;
+    },
+    async insert(item) {
+      const copy = { ...item };
+      records.push(copy);
+      return { ...copy };
+    },
+    async replace(id, item) {
+      const index = records.findIndex((record) => record.id === id);
+      if (index === -1) return null;
+      const copy = { ...item };
+      records[index] = copy;
+      return { ...copy };
+    },
+    async remove(id) {
+      const index = records.findIndex((record) => record.id === id);
+      if (index === -1) return false;
+      records.splice(index, 1);
+      return true;
+    },
+  };
+}
 
 async function withApp(run) {
-  const directory = await mkdtemp(join(tmpdir(), 'vacancy-api-'));
-  const filePath = join(directory, 'vacancies.json');
-  const seed = await readFile(new URL('./fixtures/vacancies.json', import.meta.url), 'utf8');
-  await writeFile(filePath, seed, 'utf8');
+  const seed = JSON.parse(
+    await readFile(new URL('./fixtures/vacancies.json', import.meta.url), 'utf8'),
+  );
   const app = createApp({
-    repository: createItemsRepository(filePath),
+    repository: createMemoryRepository(seed),
     logger: () => {},
     errorLogger: () => {},
   });
@@ -24,12 +51,11 @@ async function withApp(run) {
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
 
   try {
-    await run(baseUrl, filePath);
+    await run(baseUrl);
   } finally {
     await new Promise((resolve, reject) => {
       server.close((error) => (error ? reject(error) : resolve()));
     });
-    await rm(directory, { recursive: true, force: true });
   }
 }
 
@@ -113,3 +139,4 @@ test('unknown API paths return JSON NotFound responses', async () => {
     });
   });
 });
+
