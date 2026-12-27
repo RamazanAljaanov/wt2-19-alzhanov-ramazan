@@ -104,3 +104,128 @@ The shared footer on every HTML page and one seed vacancy include **Ramazan Alzh
 ## AI usage
 
 See [AI_USAGE.md](AI_USAGE.md) for the disclosure of AI assistance.
+
+
+-------------------------------------------------------------------------------------------------------------------------
+
+
+# Worklane — Assignment 3, Variant 19
+
+Worklane is a server-rendered job board for **Job Board and Internships**. It supports vacancy CRUD, keyword search, employment filtering and sorting, alongside the A1 net-salary calculator.
+
+## Database Design (A3 — R1)
+
+### ER Diagram
+
+```mermaid
+erDiagram
+    COMPANIES {
+        uuid id PK
+        text name UK
+        text slug UK
+        text industry
+        text company_size
+        text city
+        char_2 country_code
+        text website
+        text contact_email
+        text description
+        text logo_url
+        boolean is_verified
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    VACANCIES {
+        uuid id PK
+        uuid company_id FK
+        text title
+        text slug UK
+        text description
+        text requirements
+        text city
+        char_2 country_code
+        text employment
+        text work_format
+        text experience_level
+        integer salary_from
+        integer salary_to
+        char_3 currency
+        text salary_period
+        boolean is_gross
+        boolean remote
+        text status
+        date deadline
+        integer max_applications
+        integer applications_count
+        integer views_count
+        text source
+        text external_id UK
+        text external_url
+        timestamptz published_at
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    APPLICATIONS {
+        uuid id PK
+        uuid vacancy_id FK
+        text candidate_name
+        text candidate_email
+        text candidate_phone
+        text resume_url
+        text portfolio_url
+        integer expected_salary
+        text cover_note
+        text status
+        text reviewer_note
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    SKILLS {
+        uuid id PK
+        text name UK
+        text category
+        timestamptz created_at
+    }
+
+    VACANCY_SKILLS {
+        uuid vacancy_id FK "composite PK"
+        uuid skill_id FK "composite PK"
+        boolean is_required
+        timestamptz created_at
+    }
+
+    APPLICATION_STATUS_HISTORY {
+        uuid id PK
+        uuid application_id FK
+        text old_status
+        text new_status
+        text comment
+        text changed_by
+        timestamptz created_at
+    }
+
+    COMPANIES ||--o{ VACANCIES : "1:N posts"
+    VACANCIES ||--o{ APPLICATIONS : "1:N receives"
+    VACANCIES ||--o{ VACANCY_SKILLS : "1:N tagged"
+    SKILLS ||--o{ VACANCY_SKILLS : "1:N used in"
+    APPLICATIONS ||--o{ APPLICATION_STATUS_HISTORY : "1:N logs"
+```
+
+### Relationships & Constraints
+
+- **`companies` → `vacancies` (`1:N`):** a company posts multiple vacancies; each vacancy belongs to one company.
+- **`vacancies` ↔ `skills` via `vacancy_skills` (`M:N`):** a true many-to-many junction table with composite `PRIMARY KEY (vacancy_id, skill_id)` and attribute `is_required`.
+- **`vacancies` → `applications` (`1:N`, also candidate-to-vacancy link):** `UNIQUE (vacancy_id, candidate_email)` prevents duplicate applications from the same candidate to the same vacancy while allowing one candidate to apply to many vacancies.
+- **`applications` → `application_status_history` (`1:N`):** ATS audit trail storing every status transition (`NULL → submitted → screening → interview → offer → hired / rejected / withdrawn`).
+- **A2 compatibility:** existing fields (`title`, `city`, `employment`, `salary_from`, `salary_to`, `remote`, `deadline`) and UUID keys are preserved; new columns have defaults or allow `NULL`.
+
+### ON DELETE Policies
+
+- `vacancies.company_id → companies.id`: **`ON DELETE RESTRICT`** — protects company vacancies from accidental cascading deletion.
+- `applications.vacancy_id → vacancies.id`: **`ON DELETE RESTRICT`** — preserves candidate applications and yields `409 Conflict` when trying to delete a vacancy with existing applications.
+- `vacancy_skills.vacancy_id`, `vacancy_skills.skill_id`: **`ON DELETE CASCADE`** — removes junction tag rows automatically if a skill or an unapplied vacancy is deleted.
+- `application_status_history.application_id → applications.id`: **`ON DELETE CASCADE`** — history rows belong strictly to their parent application.
+
