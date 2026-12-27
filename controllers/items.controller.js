@@ -51,19 +51,32 @@ export function createItemsController(service) {
 
     async create(req, res) {
       const item = await service.create(req.validatedData);
+      if (res.locals.responseFormat === 'json') {
+        res.status(201).json(item);
+        return;
+      }
       res.redirect(303, `/vacancies/${encodeURIComponent(item.id)}?msg=created`);
     },
 
     async update(req, res) {
       const item = await service.update(req.item.id, req.validatedData);
       if (!item) throw new NotFoundError();
+      if (res.locals.responseFormat === 'json') {
+        res.json(item);
+        return;
+      }
       res.redirect(303, `/vacancies/${encodeURIComponent(item.id)}?msg=updated`);
     },
 
     async remove(req, res) {
       const removed = await service.delete(req.item.id);
       if (!removed) throw new NotFoundError();
+      if (res.locals.responseFormat === 'json') {
+        res.status(204).end();
+        return;
+      }
       res.redirect(303, '/vacancies?msg=deleted');
     },
   };
 }
+
