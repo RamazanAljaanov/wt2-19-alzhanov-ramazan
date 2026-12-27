@@ -25,10 +25,10 @@ export function createErrorHandler(logError = (error) => console.error(error)) {
 
     const candidateStatus = activeError.statusCode ?? activeError.status
       ?? (['DomainValidationError', 'ValidationError'].includes(activeError.name) ? 400 : undefined);
-    const statusCode = [400, 404, 409, 413, 415].includes(candidateStatus)
+    const statusCode = [400, 404, 409, 413, 415, 502, 504].includes(candidateStatus)
       ? candidateStatus
       : 500;
-    const message = statusCode >= 500 ? 'Internal server error.' : activeError.message;
+    const message = statusCode === 500 ? 'Internal server error.' : activeError.message;
     if (statusCode >= 500) logError(err.stack ?? err);
 
     if (requestFormat(req)) {
@@ -36,7 +36,11 @@ export function createErrorHandler(logError = (error) => console.error(error)) {
         ? 'NotFound'
         : activeError.name === 'ConflictError'
           ? 'Conflict'
-          : 'RequestError';
+          : activeError.name === 'BadGatewayError'
+            ? 'BadGateway'
+            : activeError.name === 'GatewayTimeoutError'
+              ? 'GatewayTimeout'
+              : 'RequestError';
       res.status(statusCode).json({
         error,
         message,

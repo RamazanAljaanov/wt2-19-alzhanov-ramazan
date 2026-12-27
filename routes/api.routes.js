@@ -31,10 +31,10 @@ export function createApiRouter(
     next();
   });
 
-  // Vacancies (A2 compatible + full JSON CRUD)
+  // Vacancies (A2 compatible + full JSON CRUD + ?include=external)
   router.get('/vacancies', itemsController.list);
   router.post('/vacancies', jobboardController.validateVacancy, itemsController.create);
-  router.get('/vacancies/:id', loadVacancy, itemsController.show);
+  router.get('/vacancies/:id', loadVacancy, jobboardController.showVacancy);
   router.put('/vacancies/:id', loadVacancy, jobboardController.validateVacancy, itemsController.update);
   router.delete('/vacancies/:id', loadVacancy, itemsController.remove);
 
@@ -68,9 +68,11 @@ export function createApiRouter(
   // Analytical report (R7: JOIN + GROUP BY)
   router.get('/reports/summary', jobboardController.summaryReport);
 
+  // External API integration (R8: exchange rates with 10-min Map cache)
+  router.get('/external/rates', jobboardController.convertRate);
+
   // A1 calculator
   router.get('/calculate', calculatorController.calculateJson);
 
   return router;
 }
-
